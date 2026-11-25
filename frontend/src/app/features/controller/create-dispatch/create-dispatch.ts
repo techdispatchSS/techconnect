@@ -364,9 +364,10 @@ export class CreateDispatch implements OnInit, OnDestroy {
       tech.acceptRatePercent === null
         ? 'too few offers yet to judge'
         : `${tech.acceptRatePercent}% of offers accepted`;
+    const closed = `${tech.completedJobCount} closed job${tech.completedJobCount === 1 ? '' : 's'}`;
     return (
       `Score ${tech.score} of 100: skills ${b.skills}/40, availability ${b.availability}/35, ` +
-      `track record ${b.trackRecord}/15 (${accepts}, ${tech.completedJobCount} closed jobs), ` +
+      `track record ${b.trackRecord}/15 (${accepts}, ${closed}), ` +
       `distance ${b.distance}/10`
     );
   }

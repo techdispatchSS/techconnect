@@ -37,6 +37,7 @@ import silver.solutions.techconnect.entity.UserRole;
 import silver.solutions.techconnect.entity.UserStatus;
 import silver.solutions.techconnect.exception.ApiException;
 import silver.solutions.techconnect.mapper.DispatchMapper;
+import silver.solutions.techconnect.mapper.TechnicianScore;
 import silver.solutions.techconnect.repository.DispatchRepository;
 import silver.solutions.techconnect.repository.DispatchResponseRepository;
 import silver.solutions.techconnect.repository.IncidentRepository;
@@ -125,6 +126,7 @@ public class DispatchService {
                 .collect(Collectors.groupingBy(TechnicianSkill::getUserId,
                         Collectors.mapping(s -> s.getSkill().toLowerCase(), Collectors.toSet())));
         Map<UUID, Long> jobCounts = completedJobCounts(ids);
+        Map<UUID, long[]> offers = settledOffers(ids);
 
         Set<String> required = requiredSkills == null ? Set.of() : requiredSkills.stream()
                 .map(String::trim).filter(s -> !s.isEmpty()).map(String::toLowerCase).collect(Collectors.toSet());
@@ -133,6 +135,7 @@ public class DispatchService {
                 .map(technician -> {
                     Set<String> skills = skillsByUser.getOrDefault(technician.getId(), Set.of());
                     int matched = (int) required.stream().filter(skills::contains).count();
+                    long[] answered = offers.getOrDefault(technician.getId(), new long[2]);
                     return dispatchMapper.toCandidateResponse(
                             technician,
                             profiles.get(technician.getId()),
@@ -140,10 +143,31 @@ public class DispatchService {
                             incident.getSiteLongitude(),
                             matched,
                             required.size(),
-                            jobCounts.getOrDefault(technician.getId(), 0L));
+                            jobCounts.getOrDefault(technician.getId(), 0L),
+                            answered[0],
+                            answered[1]);
                 })
-                .sorted(Comparator.comparingInt(TechnicianCandidateResponse::score).reversed())
+                .sorted(Comparator.comparingInt(TechnicianCandidateResponse::score).reversed()
+                        .thenComparing(TechnicianCandidateResponse::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
+    }
+
+    /**
+     * Per technician, offers from the last {@value TechnicianScore#TRACK_RECORD_DAYS} days that are
+     * settled (accepted, declined or lapsed), and how many of those they accepted.
+     */
+    private Map<UUID, long[]> settledOffers(List<UUID> technicianIds) {
+        Instant since = Instant.now().minus(Duration.ofDays(TechnicianScore.TRACK_RECORD_DAYS));
+        Map<UUID, long[]> out = new HashMap<>();
+        for (Object[] row : dispatchResponses.countSettledSince(technicianIds, since, DispatchResponseStatus.PENDING)) {
+            long[] counts = out.computeIfAbsent((UUID) row[0], id -> new long[2]);
+            long n = (Long) row[2];
+            counts[0] += n;
+            if (row[1] == DispatchResponseStatus.ACCEPTED) {
+                counts[1] += n;
+            }
+        }
+        return out;
     }
 
     @Transactional

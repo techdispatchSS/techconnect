@@ -357,6 +357,20 @@ export class CreateDispatch implements OnInit, OnDestroy {
     return { width: `${score}%` };
   }
 
+  /** How the score was made up, shown on hover and read out by screen readers. */
+  scoreExplanation(tech: TechnicianCandidate): string {
+    const b = tech.scoreBreakdown;
+    const accepts =
+      tech.acceptRatePercent === null
+        ? 'too few offers yet to judge'
+        : `${tech.acceptRatePercent}% of offers accepted`;
+    return (
+      `Score ${tech.score} of 100: skills ${b.skills}/40, availability ${b.availability}/35, ` +
+      `track record ${b.trackRecord}/15 (${accepts}, ${tech.completedJobCount} closed jobs), ` +
+      `distance ${b.distance}/10`
+    );
+  }
+
   submit(): void {
     const incident = this.incident();
     if (!incident || this.selectedIds().size === 0 || this.submitting() || this.lockMessage()) {

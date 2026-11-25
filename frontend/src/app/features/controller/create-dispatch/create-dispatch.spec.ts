@@ -40,12 +40,14 @@ const TECH: TechnicianCandidate = {
   id: 't1',
   name: 'Thabo M',
   score: 90,
+  scoreBreakdown: { skills: 40, availability: 35, trackRecord: 5, distance: 10 },
   distanceKm: 3,
   latitude: null,
   longitude: null,
   matchedSkills: 0,
   totalRequiredSkills: 0,
   completedJobCount: 4,
+  acceptRatePercent: null,
   status: 'AVAILABLE',
 };
 
@@ -295,16 +297,20 @@ describe('CreateDispatch', () => {
       id: 't1',
       name: 'Thabo M',
       score: 90,
+      scoreBreakdown: { skills: 40, availability: 35, trackRecord: 5, distance: 10 },
       distanceKm: 3,
       completedJobCount: 4,
+      acceptRatePercent: null,
     };
     const ZANELE = {
       ...TECH,
       id: 't2',
       name: 'Zanele K',
       score: 70,
+      scoreBreakdown: { skills: 40, availability: 35, trackRecord: 5, distance: 10 },
       distanceKm: 12,
       completedJobCount: 20,
+      acceptRatePercent: null,
       status: 'OFFLINE' as const,
     };
     const AMAN = {
@@ -312,8 +318,10 @@ describe('CreateDispatch', () => {
       id: 't3',
       name: 'Aman P',
       score: 80,
+      scoreBreakdown: { skills: 40, availability: 35, trackRecord: 5, distance: 10 },
       distanceKm: null,
       completedJobCount: 9,
+      acceptRatePercent: null,
       status: 'ON_JOB' as const,
     };
 
@@ -338,6 +346,10 @@ describe('CreateDispatch', () => {
 
     it('sorts by a column, and flips it when the same column is clicked again', async () => {
       await setup(null, [ZANELE, THABO, AMAN]);
+
+      const thaboScore = el.querySelector('.cd-score')!;
+      expect(thaboScore.getAttribute('title')).toContain('skills 40/40');
+      expect(thaboScore.getAttribute('title')).toContain('too few offers yet to judge');
 
       await click('Score');
       expect(names()).toEqual(['Thabo M', 'Aman P', 'Zanele K']);

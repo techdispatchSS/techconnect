@@ -227,11 +227,15 @@
                     </td>
                     <td class="cd-tech-name cd-c-name">{{ tech.name }}</td>
                     <td class="cd-c-score" data-label="Score">
-                      <span class="cd-score">
-                        <span class="cd-score-bar"
+                      <span
+                        class="cd-score"
+                        [attr.title]="scoreExplanation(tech)"
+                        [attr.aria-label]="scoreExplanation(tech)"
+                      >
+                        <span class="cd-score-bar" aria-hidden="true"
                           ><span class="cd-score-fill" [style]="scoreBarStyle(tech.score)"></span
                         ></span>
-                        <span class="cd-score-value">{{ tech.score }}</span>
+                        <span class="cd-score-value" aria-hidden="true">{{ tech.score }}</span>
                       </span>
                     </td>
                     <td class="cd-c-dist" data-label="Distance">

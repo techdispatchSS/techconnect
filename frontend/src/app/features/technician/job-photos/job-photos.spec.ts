@@ -1,0 +1,132 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+
+import { JobDetail, JobPhoto, JobStatus } from '../../controller/controller.models';
+import { TechnicianApiService } from '../technician-api.service';
+import { MyJob } from '../technician.models';
+import { JobPhotos } from './job-photos';
+import { PhotoShrinker } from './photo-shrinker.service';
+
+function detail(status: JobStatus, photos: JobPhoto[] = []): JobDetail {
+  return { job: { status }, photos } as unknown as JobDetail;
+}
+
+function photo(id: string, phase: 'BEFORE' | 'AFTER', takenAfterWork = false): JobPhoto {
+  return { id, phase, uploadedAt: '2026-12-02T08:00:00Z', takenAfterWork };
+}
+
+describe('JobPhotos', () => {
+  let api: { addPhoto: ReturnType<typeof vi.fn>; removePhoto: ReturnType<typeof vi.fn> };
+  const shrunk = new Blob(['jpeg'], { type: 'image/jpeg' });
+
+  function setup(current: JobDetail): ComponentFixture<JobPhotos> {
+    TestBed.configureTestingModule({
+      imports: [JobPhotos],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: TechnicianApiService, useValue: api },
+        { provide: PhotoShrinker, useValue: { shrink: () => Promise.resolve(shrunk) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(JobPhotos);
+    fixture.componentRef.setInput('jobId', 'j1');
+    fixture.componentRef.setInput('detail', current);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function el(fixture: ComponentFixture<JobPhotos>): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function choose(fixture: ComponentFixture<JobPhotos>, index: number): Promise<void> {
+    const input = el(fixture).querySelectorAll<HTMLInputElement>('input[type="file"]')[index];
+    const file = new File(['raw'], 'IMG_0001.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    return fixture.componentInstance.chosen(index === 0 ? 'BEFORE' : 'AFTER', {
+      target: input,
+    } as unknown as Event);
+  }
+
+  beforeEach(() => {
+    api = { addPhoto: vi.fn(), removePhoto: vi.fn() };
+  });
+
+  it('opens the camera for before photos on site, but not yet for after photos', () => {
+    const fixture = setup(detail('ON_SITE'));
+    const inputs = el(fixture).querySelectorAll<HTMLInputElement>('input[type="file"]');
+
+    expect(inputs.length).toBe(1);
+    expect(inputs[0].getAttribute('capture')).toBe('environment');
+    expect(el(fixture).textContent).toContain('Take a before photo');
+    expect(el(fixture).textContent).toContain('0 of 2');
+    expect(el(fixture).textContent).not.toContain('After the work');
+  });
+
+  it('says before photos wait until arrival', () => {
+    const fixture = setup(detail('EN_ROUTE'));
+
+    expect(el(fixture).querySelector('input[type="file"]')).toBeNull();
+    expect(el(fixture).textContent).toContain("once you're on site");
+  });
+
+  it('sends the shrunk photo and hands the page the updated job', async () => {
+    const job = { detail: detail('COMPLETE', [photo('p1', 'AFTER')]) } as MyJob;
+    api.addPhoto.mockReturnValue(of(job));
+    const fixture = setup(detail('COMPLETE'));
+    const changed = vi.fn();
+    fixture.componentInstance.changed.subscribe(changed);
+
+    await choose(fixture, 1);
+
+    expect(api.addPhoto).toHaveBeenCalledWith('j1', 'AFTER', shrunk);
+    expect(changed).toHaveBeenCalledWith(job);
+  });
+
+  it("says why the server wouldn't take it", async () => {
+    api.addPhoto.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { error: 'The photo must be a JPG or PNG image.' },
+          }),
+      ),
+    );
+    const fixture = setup(detail('ON_SITE'));
+
+    await choose(fixture, 0);
+    fixture.detectChanges();
+
+    expect(el(fixture).textContent).toContain('The photo must be a JPG or PNG image.');
+  });
+
+  it('stops offering a fifth photo, marks a late before photo, and locks once submitted', () => {
+    const four = [1, 2, 3, 4].map((n) => photo(`b${n}`, 'BEFORE', n === 4));
+    const full = setup(detail('COMPLETE', four));
+    expect(el(full).textContent).not.toContain('Take a before photo');
+    expect(el(full).textContent).toContain('Taken after the work');
+    expect(el(full).querySelectorAll('.jp-remove').length).toBe(4);
+
+    TestBed.resetTestingModule();
+    const locked = setup(detail('SUBMITTED', four));
+    expect(el(locked).querySelector('input[type="file"]')).toBeNull();
+    expect(el(locked).querySelector('.jp-remove')).toBeNull();
+  });
+
+  it('removes a photo before the card goes in', () => {
+    const job = { detail: detail('ON_SITE') } as MyJob;
+    api.removePhoto.mockReturnValue(of(job));
+    const fixture = setup(detail('ON_SITE', [photo('b1', 'BEFORE')]));
+
+    (el(fixture).querySelector('.jp-remove') as HTMLButtonElement).click();
+
+    expect(api.removePhoto).toHaveBeenCalledWith('j1', 'b1');
+  });
+});

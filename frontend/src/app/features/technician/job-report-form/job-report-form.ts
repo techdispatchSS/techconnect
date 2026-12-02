@@ -1,8 +1,11 @@
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { TrimOnBlur } from '../../../shared/trim-on-blur';
+import { REQUIRED_PER_PHASE } from '../job-photos/job-photos';
+import { SignaturePad } from '../signature-pad/signature-pad';
 import { TechnicianApiService } from '../technician-api.service';
 import { JobReport, MyJob } from '../technician.models';
 
@@ -13,12 +16,13 @@ const NOT_BLANK = /\S/;
 
 /**
  * The job card the technician submits once the work is complete (FR-06): what was done, why it
- * happened, the hours and any parts used. Submitting locks the job for the controller to review,
- * so a failed attempt keeps everything typed, ready to try again.
+ * happened, the hours and any parts used, then the customer's sign-off — their name and a finger
+ * signature, or why nobody could sign. Submitting locks the job for the controller to review, so
+ * a failed attempt keeps everything typed (and signed), ready to try again.
  */
 @Component({
   selector: 'app-job-report-form',
-  imports: [ReactiveFormsModule, TrimOnBlur],
+  imports: [DatePipe, ReactiveFormsModule, SignaturePad, TrimOnBlur],
   templateUrl: './job-report-form.html',
   styleUrl: './job-report-form.scss',
 })
@@ -27,6 +31,8 @@ export class JobReportForm {
   private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly jobId = input.required<string>();
+  /** How many before and after photos the job has; the card needs two of each. */
+  readonly photoCounts = input<{ before: number; after: number }>({ before: 0, after: 0 });
   /** The job as it stands after a successful submit. */
   readonly submitted = output<MyJob>();
   /** The server says this job can't be submitted any more: the page around it is out of date. */
@@ -35,6 +41,16 @@ export class JobReportForm {
   readonly maxParts = MAX_PARTS;
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
+  /** The customer's signature as a PNG data URL; null until they sign. */
+  readonly signature = signal<string | null>(null);
+  /** Shown once a submit has found the sign-off incomplete. */
+  readonly signOffTried = signal(false);
+  readonly today = new Date();
+  readonly required = REQUIRED_PER_PHASE;
+  readonly photosMissing = computed(() => {
+    const counts = this.photoCounts();
+    return counts.before < REQUIRED_PER_PHASE || counts.after < REQUIRED_PER_PHASE;
+  });
 
   readonly form = this.fb.group({
     resolutionNotes: [
@@ -51,7 +67,24 @@ export class JobReportForm {
       [Validators.required, Validators.min(0), Validators.max(999.99)],
     ],
     parts: this.fb.array<ReturnType<JobReportForm['newPart']>>([]),
+    customerName: ['', [Validators.maxLength(200)]],
+    customerUnavailable: [false],
+    unavailableReason: ['', [Validators.maxLength(500)]],
   });
+
+  /** What is still missing from the sign-off, or null when it is complete. */
+  signOffProblem(): string | null {
+    const value = this.form.getRawValue();
+    if (value.customerUnavailable) {
+      return NOT_BLANK.test(value.unavailableReason)
+        ? null
+        : 'Say why the customer could not sign.';
+    }
+    if (!NOT_BLANK.test(value.customerName)) {
+      return 'Enter the name of the customer signing.';
+    }
+    return this.signature() ? null : 'Ask the customer to sign in the box.';
+  }
 
   get parts(): FormArray<ReturnType<JobReportForm['newPart']>> {
     return this.form.controls.parts;
@@ -79,6 +112,18 @@ export class JobReportForm {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.error.set('Fill in the highlighted fields first.');
+      return;
+    }
+    if (this.photosMissing()) {
+      this.error.set(
+        `Add ${REQUIRED_PER_PHASE} photos from before the work and ${REQUIRED_PER_PHASE} from after it first.`,
+      );
+      return;
+    }
+    const problem = this.signOffProblem();
+    if (problem) {
+      this.signOffTried.set(true);
+      this.error.set(problem);
       return;
     }
     this.saving.set(true);
@@ -122,6 +167,17 @@ export class JobReportForm {
         quantity: part.quantity,
         serialNumber: part.serialNumber.trim() || null,
       })),
+      signOff: value.customerUnavailable
+        ? {
+            customerName: value.customerName.trim() || null,
+            signaturePng: null,
+            customerUnavailableReason: value.unavailableReason.trim(),
+          }
+        : {
+            customerName: value.customerName.trim(),
+            signaturePng: this.signature(),
+            customerUnavailableReason: null,
+          },
     };
   }
 }

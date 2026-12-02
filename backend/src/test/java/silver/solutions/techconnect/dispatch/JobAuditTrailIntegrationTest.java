@@ -6,7 +6,6 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -50,17 +49,11 @@ class JobAuditTrailIntegrationTest extends AbstractDispatchIntegrationTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
         UUID jobId = jobs.findByDispatchId(dispatchId).orElseThrow().getId();
-        for (String step : new String[] {"ON_SITE", "WORK_STARTED", "COMPLETE"}) {
-            mvc.perform(put("/v1/technician/jobs/{id}/status", jobId)
-                            .header("Authorization", "Bearer " + token)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"status\":\"%s\"}".formatted(step)))
-                    .andExpect(status().isOk());
-        }
+        workToCompleteWithPhotos(token, jobId);
         mvc.perform(post("/v1/technician/jobs/{id}/submit", jobId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(REPORT))
+                        .content(signed(REPORT)))
                 .andExpect(status().isOk());
         mvc.perform(post("/v1/controller/jobs/{id}/close", jobId)
                         .header("Authorization", "Bearer " + controller)

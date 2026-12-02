@@ -159,6 +159,35 @@
     </div>
 
     <section class="controller-card rp-section">
+      <h6 class="rp-title">Travel and time on site</h6>
+      <p class="rp-note">
+        Jobs created in this range. Times come from when the technician accepted, arrived and
+        finished; time on site leaves out time on hold.
+        @if (r.travel.straightLineDistances > 0) {
+          {{ r.travel.straightLineDistances }} of the distances are straight lines, not road routes.
+        }
+      </p>
+      <dl class="rp-facts rp-facts--row">
+        <div>
+          <dt>Average travel time</dt>
+          <dd>{{ fmtMinutes(r.travel.averageTravelMinutes) }}</dd>
+        </div>
+        <div>
+          <dt>Average time on site</dt>
+          <dd>{{ fmtMinutes(r.travel.averageOnSiteMinutes) }}</dd>
+        </div>
+        <div>
+          <dt>Average distance</dt>
+          <dd>{{ fmt(r.travel.averageDistanceKm, ' km') }}</dd>
+        </div>
+        <div>
+          <dt>Total distance</dt>
+          <dd>{{ fmt(r.travel.totalDistanceKm, ' km') }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="controller-card rp-section">
       <h6 class="rp-title">By technician</h6>
       @if (r.byTechnician.length === 0) {
         <p class="rp-empty">No technician was dispatched in this range.</p>
@@ -175,6 +204,9 @@
                 <th style="text-align: right">Jobs</th>
                 <th style="text-align: right">Closed</th>
                 <th style="text-align: right">Avg labour</th>
+                <th style="text-align: right">Travel</th>
+                <th style="text-align: right">On site</th>
+                <th style="text-align: right">Distance</th>
               </tr>
             </thead>
             <tbody>
@@ -188,6 +220,9 @@
                   <td style="text-align: right">{{ row.jobs }}</td>
                   <td style="text-align: right">{{ row.jobsClosed }}</td>
                   <td style="text-align: right">{{ fmt(row.averageLabourHours, ' h') }}</td>
+                  <td style="text-align: right">{{ fmtHours(row.travelHours) }}</td>
+                  <td style="text-align: right">{{ fmtHours(row.onSiteHours) }}</td>
+                  <td style="text-align: right">{{ fmt(row.distanceKm, ' km') }}</td>
                 </tr>
               }
             </tbody>

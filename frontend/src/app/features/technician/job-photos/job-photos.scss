@@ -1,0 +1,113 @@
+.jp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.jp-title {
+  margin: 0;
+  font-size: 11.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--controller-color-accent-text);
+}
+
+.jp-lead,
+.jp-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--controller-color-muted);
+}
+
+.jp-phase {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jp-subtitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--controller-color-muted);
+}
+
+.jp-count {
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--controller-color-accent-text);
+
+  &--done {
+    color: var(--controller-color-muted);
+  }
+}
+
+.jp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jp-item {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--controller-color-divider);
+}
+
+.jp-thumb {
+  width: 100%;
+  height: 100%;
+}
+
+.jp-flag {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 11px;
+}
+
+.jp-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.jp-take {
+  position: relative;
+  cursor: pointer;
+}
+
+.jp-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.jp-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--controller-color-accent-text);
+}

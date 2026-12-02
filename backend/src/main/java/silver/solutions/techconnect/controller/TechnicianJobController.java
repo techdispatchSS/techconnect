@@ -3,20 +3,28 @@ package silver.solutions.techconnect.controller;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import silver.solutions.techconnect.dto.request.controller.JobReportRequest;
 import silver.solutions.techconnect.dto.request.technician.UpdateJobStatusRequest;
 import silver.solutions.techconnect.dto.response.controller.JobDetailResponse;
 import silver.solutions.techconnect.dto.response.controller.JobSummaryResponse;
 import silver.solutions.techconnect.dto.response.technician.MyJobResponse;
+import silver.solutions.techconnect.entity.PhotoPhase;
 import silver.solutions.techconnect.security.AuthenticatedUser;
+import silver.solutions.techconnect.service.JobProofService;
 import silver.solutions.techconnect.service.JobService;
 
 /**
@@ -29,9 +37,11 @@ import silver.solutions.techconnect.service.JobService;
 public class TechnicianJobController {
 
     private final JobService jobs;
+    private final JobProofService proof;
 
-    public TechnicianJobController(JobService jobs) {
+    public TechnicianJobController(JobService jobs, JobProofService proof) {
         this.jobs = jobs;
+        this.proof = proof;
     }
 
     /** Everything in hand, then the most recent finished ones. */
@@ -54,7 +64,8 @@ public class TechnicianJobController {
             @AuthenticationPrincipal AuthenticatedUser principal,
             @PathVariable UUID id,
             @Valid @RequestBody UpdateJobStatusRequest request) {
-        jobs.advance(id, principal.id(), request.status(), request.reason());
+        jobs.advance(id, principal.id(), request.status(), request.reason(),
+                request.latitude(), request.longitude());
         return mine(id, principal.id());
     }
 
@@ -69,6 +80,44 @@ public class TechnicianJobController {
             @Valid @RequestBody JobReportRequest report) {
         jobs.submitReport(id, principal.id(), report);
         return mine(id, principal.id());
+    }
+
+    /**
+     * A before or after photo for the job card. Before photos once on site; after photos once the
+     * work is complete; up to {@value JobProofService#MAX_PER_PHASE} of each.
+     */
+    @PostMapping(path = "/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public MyJobResponse addPhoto(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @PathVariable UUID id,
+            @RequestParam PhotoPhase phase,
+            @RequestPart("file") MultipartFile file) {
+        proof.addPhoto(id, principal.id(), phase, file);
+        return mine(id, principal.id());
+    }
+
+    /** Until the card is submitted. */
+    @DeleteMapping("/{id}/photos/{photoId}")
+    public MyJobResponse removePhoto(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @PathVariable UUID id,
+            @PathVariable UUID photoId) {
+        proof.removePhoto(id, principal.id(), photoId);
+        return mine(id, principal.id());
+    }
+
+    @GetMapping("/{id}/photos/{photoId}")
+    public ResponseEntity<byte[]> photo(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @PathVariable UUID id,
+            @PathVariable UUID photoId) {
+        return JobImages.response(proof.photo(id, photoId, principal.id()));
+    }
+
+    @GetMapping("/{id}/signature")
+    public ResponseEntity<byte[]> signature(
+            @AuthenticationPrincipal AuthenticatedUser principal, @PathVariable UUID id) {
+        return JobImages.response(proof.signature(id, principal.id()));
     }
 
     private MyJobResponse mine(UUID jobId, UUID technicianId) {

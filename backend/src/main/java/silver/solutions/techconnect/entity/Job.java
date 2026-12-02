@@ -82,6 +82,60 @@ public class Job {
     @Column(name = "closing_notes")
     private String closingNotes;
 
+    // --- customer sign-off (captured on the technician's phone at submission) ----------------
+
+    @Column(name = "signoff_customer_name")
+    private String signOffCustomerName;
+
+    /** Private storage key of the signature PNG; never handed out, only streamed. */
+    @Column(name = "signoff_signature_key")
+    private String signOffSignatureKey;
+
+    /** The server's time at submission, never the phone's. */
+    @Column(name = "signoff_signed_at")
+    private Instant signOffSignedAt;
+
+    /** Why no customer signed. Set instead of a name and signature, never with them. */
+    @Column(name = "signoff_waived_reason")
+    private String signOffWaivedReason;
+
+    // --- travel and time on site -------------------------------------------------------------
+
+    @Column(name = "start_latitude")
+    private BigDecimal startLatitude;
+
+    @Column(name = "start_longitude")
+    private BigDecimal startLongitude;
+
+    @Column(name = "arrival_latitude")
+    private BigDecimal arrivalLatitude;
+
+    @Column(name = "arrival_longitude")
+    private BigDecimal arrivalLongitude;
+
+    @Column(name = "travel_distance_km")
+    private BigDecimal travelDistanceKm;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "travel_distance_source")
+    private DistanceSource travelDistanceSource;
+
+    /** The routing service's driving-time estimate; null for a straight-line distance. */
+    @Column(name = "route_drive_minutes")
+    private Integer routeDriveMinutes;
+
+    /** Accepted to arrived. */
+    @Column(name = "travel_minutes")
+    private Integer travelMinutes;
+
+    /** Total time on hold so far. */
+    @Column(name = "on_hold_minutes", nullable = false)
+    private int onHoldMinutes;
+
+    /** Arrived to complete, less time on hold. */
+    @Column(name = "on_site_minutes")
+    private Integer onSiteMinutes;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 

@@ -1,0 +1,25 @@
+<div class="sp-box" [class.sp-box--signed]="!empty()">
+  <canvas
+    #pad
+    class="sp-canvas"
+    role="img"
+    aria-label="Signature box. The customer signs here with a finger."
+    (pointerdown)="start($event)"
+    (pointermove)="move($event)"
+    (pointerup)="end()"
+    (pointercancel)="end()"
+    (pointerleave)="end()"
+  ></canvas>
+  @if (empty()) {
+    <span class="sp-placeholder" aria-hidden="true">Sign here</span>
+  }
+  <span class="sp-line" aria-hidden="true"></span>
+</div>
+<button
+  type="button"
+  class="controller-btn controller-btn-secondary sp-clear"
+  [disabled]="empty()"
+  (click)="clear()"
+>
+  Clear signature
+</button>

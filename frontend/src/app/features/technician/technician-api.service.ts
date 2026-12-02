@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { JobStatus, JobSummary } from '../controller/controller.models';
+import { JobStatus, JobSummary, PhotoPhase } from '../controller/controller.models';
 import {
   Coordinates,
   DispatchAnswer,
@@ -58,9 +58,36 @@ export class TechnicianApiService {
     return this.http.get<MyJob>(`/v1/technician/jobs/${jobId}`);
   }
 
-  /** One step on. 409 if it isn't allowed from where the job is; ON_HOLD needs a reason. */
-  updateJobStatus(jobId: string, status: JobStatus, reason?: string): Observable<MyJob> {
-    return this.http.put<MyJob>(`/v1/technician/jobs/${jobId}/status`, { status, reason });
+  /**
+   * One step on. 409 if it isn't allowed from where the job is; ON_HOLD needs a reason. The
+   * phone's position, when given on arrival, measures how far the technician travelled.
+   */
+  updateJobStatus(
+    jobId: string,
+    status: JobStatus,
+    reason?: string,
+    at?: Coordinates | null,
+  ): Observable<MyJob> {
+    return this.http.put<MyJob>(`/v1/technician/jobs/${jobId}/status`, {
+      status,
+      reason,
+      latitude: at?.latitude ?? null,
+      longitude: at?.longitude ?? null,
+    });
+  }
+
+  /** A before or after photo for the job card. 409 if it's too early, or there are enough. */
+  addPhoto(jobId: string, phase: PhotoPhase, photo: Blob): Observable<MyJob> {
+    const form = new FormData();
+    form.append('file', photo, phase === 'BEFORE' ? 'before.jpg' : 'after.jpg');
+    return this.http.post<MyJob>(`/v1/technician/jobs/${jobId}/photos`, form, {
+      params: { phase },
+    });
+  }
+
+  /** Until the card is submitted. */
+  removePhoto(jobId: string, photoId: string): Observable<MyJob> {
+    return this.http.delete<MyJob>(`/v1/technician/jobs/${jobId}/photos/${photoId}`);
   }
 
   pushConfig(): Observable<PushConfig> {

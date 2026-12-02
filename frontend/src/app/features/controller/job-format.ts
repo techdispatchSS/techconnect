@@ -1,4 +1,4 @@
-import { IncidentPriority, JobStatus } from './controller.models';
+import { IncidentPriority, JobStatus, JobTravel } from './controller.models';
 
 /** How long ago, as the queue says it: "12m", "3h", "2h 10m", "2d 4h". */
 export function elapsedLabel(since: string | null, now = Date.now()): string {
@@ -76,4 +76,26 @@ export function progressOf(status: JobStatus): number {
     case 'CLOSED':
       return 1;
   }
+}
+
+/** "25 min", "1 h 05 min", or "—" when there is nothing to measure. */
+export function minutesLabel(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined) {
+    return '—';
+  }
+  const whole = Math.max(0, Math.round(minutes));
+  if (whole < 60) {
+    return `${whole} min`;
+  }
+  return `${Math.floor(whole / 60)} h ${String(whole % 60).padStart(2, '0')} min`;
+}
+
+/** "12.4 km by road", "10.8 km in a straight line", or null without a distance. */
+export function distanceLabel(travel: JobTravel): string | null {
+  if (travel.distanceKm === null) {
+    return null;
+  }
+  return travel.distanceSource === 'ROAD'
+    ? `${travel.distanceKm} km by road`
+    : `${travel.distanceKm} km in a straight line`;
 }

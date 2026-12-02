@@ -7,12 +7,20 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { filter, interval, merge } from 'rxjs';
 
 import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { AuthImage } from '../../../shared/auth-image/auth-image';
 import { Skeleton } from '../../../shared/skeleton/skeleton';
 import { ControllerApiService } from '../controller-api.service';
 import { JOB_STATUS_LABELS, JobDetail, JobStatus, PRIORITY_LABELS } from '../controller.models';
 import { FreshdeskStatusService } from '../freshdesk-status.service';
 import { JobCountsService } from '../job-counts.service';
-import { elapsedLabel, progressOf, slaCountdown, statusTone } from '../job-format';
+import {
+  distanceLabel,
+  elapsedLabel,
+  minutesLabel,
+  progressOf,
+  slaCountdown,
+  statusTone,
+} from '../job-format';
 
 const REFRESH_INTERVAL_MS = 10_000;
 
@@ -35,7 +43,7 @@ const DEMO_STEPS: Partial<Record<JobStatus, { to: JobStatus; label: string }>> =
  */
 @Component({
   selector: 'app-job-detail',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, Skeleton],
+  imports: [AuthImage, DatePipe, ReactiveFormsModule, RouterLink, Skeleton],
   templateUrl: './job-detail.html',
   styleUrl: './job-detail.scss',
 })
@@ -51,6 +59,8 @@ export class JobDetailPage implements OnInit {
 
   readonly statusLabels = JOB_STATUS_LABELS;
   readonly priorityLabels = PRIORITY_LABELS;
+  readonly minutesLabel = minutesLabel;
+  readonly distanceLabel = distanceLabel;
 
   readonly detail = signal<JobDetail | null>(null);
   readonly loadFailed = signal(false);
@@ -100,6 +110,21 @@ export class JobDetailPage implements OnInit {
     return status === 'WORK_STARTED' || status === 'WORK_RESUMED';
   });
   readonly isClosed = computed(() => this.job()?.status === 'CLOSED');
+  readonly photoGroups = computed(() => {
+    const photos = this.detail()?.photos ?? [];
+    return [
+      { label: 'Before the work', photos: photos.filter((p) => p.phase === 'BEFORE') },
+      { label: 'After the work', photos: photos.filter((p) => p.phase === 'AFTER') },
+    ];
+  });
+
+  photoUrl(photoId: string): string {
+    return `/v1/controller/jobs/${this.jobId}/photos/${photoId}`;
+  }
+
+  signatureUrl(): string {
+    return `/v1/controller/jobs/${this.jobId}/signature`;
+  }
 
   ngOnInit(): void {
     this.load();

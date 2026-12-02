@@ -178,3 +178,12 @@
   font-size: 12px;
   color: var(--controller-color-muted);
 }
+
+.tj-signature {
+  max-width: 280px;
+  height: 120px;
+  border: 1px solid var(--controller-color-divider);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}

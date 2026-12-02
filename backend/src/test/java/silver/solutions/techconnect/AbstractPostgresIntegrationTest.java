@@ -45,5 +45,7 @@ public abstract class AbstractPostgresIntegrationTest {
         // Never the real Freshdesk, whatever FRESHDESK_* the developer has set; updates are demo.
         registry.add("techconnect.freshdesk.domain", () -> "");
         registry.add("techconnect.freshdesk.push.mode", () -> "DEMO");
+        // Never Google, whatever key the developer has set: travel distances are straight lines.
+        registry.add("techconnect.routes.google-api-key", () -> "");
     }
 }

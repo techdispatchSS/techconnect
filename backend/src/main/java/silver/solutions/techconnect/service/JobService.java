@@ -1,5 +1,7 @@
 package silver.solutions.techconnect.service;
 
+import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -30,16 +32,20 @@ import silver.solutions.techconnect.entity.IncidentEventType;
 import silver.solutions.techconnect.entity.IncidentStatus;
 import silver.solutions.techconnect.entity.Job;
 import silver.solutions.techconnect.entity.JobStatus;
+import silver.solutions.techconnect.entity.JobPhoto;
 import silver.solutions.techconnect.entity.JobStatusHistory;
 import silver.solutions.techconnect.entity.PartUsed;
+import silver.solutions.techconnect.entity.PhotoPhase;
 import silver.solutions.techconnect.entity.TechnicianProfile;
 import silver.solutions.techconnect.entity.TechnicianStatus;
 import silver.solutions.techconnect.entity.User;
 import silver.solutions.techconnect.exception.ApiException;
 import silver.solutions.techconnect.integration.freshdesk.FreshdeskUpdateService;
+import silver.solutions.techconnect.integration.routes.RouteEstimator;
 import silver.solutions.techconnect.mapper.IncidentMapper;
 import silver.solutions.techconnect.repository.DispatchRepository;
 import silver.solutions.techconnect.repository.IncidentRepository;
+import silver.solutions.techconnect.repository.JobPhotoRepository;
 import silver.solutions.techconnect.repository.JobRepository;
 import silver.solutions.techconnect.repository.JobStatusHistoryRepository;
 import silver.solutions.techconnect.repository.PartUsedRepository;
@@ -113,6 +119,12 @@ public class JobService {
     private final FreshdeskUpdateService freshdesk;
     private final IncidentEventService events;
     private final RealtimeEvents realtime;
+    private final JobPhotoRepository photos;
+    private final JobProofService proof;
+    private final RouteEstimator routes;
+
+    /** A position older than this at accept is not where the technician set off from. */
+    static final Duration FRESH_LOCATION = Duration.ofMinutes(30);
 
     public JobService(
             JobRepository jobs,
@@ -124,7 +136,10 @@ public class JobService {
             TechnicianProfileRepository profiles,
             FreshdeskUpdateService freshdesk,
             IncidentEventService events,
-            RealtimeEvents realtime) {
+            RealtimeEvents realtime,
+            JobPhotoRepository photos,
+            JobProofService proof,
+            RouteEstimator routes) {
         this.jobs = jobs;
         this.history = history;
         this.parts = parts;
@@ -135,6 +150,9 @@ public class JobService {
         this.freshdesk = freshdesk;
         this.events = events;
         this.realtime = realtime;
+        this.photos = photos;
+        this.proof = proof;
+        this.routes = routes;
     }
 
     // --- writes -------------------------------------------------------------------------------
@@ -156,8 +174,16 @@ public class JobService {
         job.setDispatchId(dispatch.getId());
         job.setTechnicianId(technicianId);
         job.setStatus(JobStatus.EN_ROUTE);
-        job = jobs.save(job);
-        record(job, null, JobStatus.EN_ROUTE, "Dispatch accepted", technicianId);
+        // Where they set off from: their last reported position, if it is recent enough to be it.
+        profiles.findById(technicianId)
+                .filter(p -> p.getLastLatitude() != null && p.getLastLocationAt() != null
+                        && p.getLastLocationAt().isAfter(Instant.now().minus(FRESH_LOCATION)))
+                .ifPresent(p -> {
+                    job.setStartLatitude(p.getLastLatitude());
+                    job.setStartLongitude(p.getLastLongitude());
+                });
+        Job saved = jobs.save(job);
+        record(saved, null, JobStatus.EN_ROUTE, "Dispatch accepted", technicianId);
 
         // The technician is spoken for. Left alone if they had already set themselves offline.
         profiles.findById(technicianId)
@@ -166,8 +192,8 @@ public class JobService {
                     p.setStatus(TechnicianStatus.ON_JOB);
                     profiles.save(p);
                 });
-        log.info("Job {} opened for dispatch {} (technician {})", job.getId(), dispatch.getId(), technicianId);
-        return job;
+        log.info("Job {} opened for dispatch {} (technician {})", saved.getId(), dispatch.getId(), technicianId);
+        return saved;
     }
 
     /**
@@ -176,6 +202,16 @@ public class JobService {
      */
     @Transactional
     public Job advance(UUID jobId, UUID technicianId, JobStatus to, String reason) {
+        return advance(jobId, technicianId, to, reason, null, null);
+    }
+
+    /**
+     * As {@link #advance(UUID, UUID, JobStatus, String)}, with the phone's position if it gave
+     * one. On arrival that position, and where they set off from, give the travel distance.
+     */
+    @Transactional
+    public Job advance(
+            UUID jobId, UUID technicianId, JobStatus to, String reason, Double latitude, Double longitude) {
         Job job = lock(jobId);
         requireHolder(job, technicianId);
 
@@ -191,9 +227,14 @@ public class JobService {
 
         Instant now = Instant.now();
         switch (to) {
-            case ON_SITE -> job.setArrivedAt(now);
+            case ON_SITE -> arrive(job, now, latitude, longitude);
             case WORK_STARTED -> job.setStartedAt(now);
-            case COMPLETE -> job.setCompletedAt(now);
+            case WORK_RESUMED -> job.setOnHoldMinutes(job.getOnHoldMinutes() + minutesOnHold(job, now));
+            case COMPLETE -> {
+                job.setCompletedAt(now);
+                job.setOnSiteMinutes(Math.max(0,
+                        minutesBetween(job.getArrivedAt(), now) - job.getOnHoldMinutes()));
+            }
             default -> { }
         }
         JobStatus from = job.getStatus();
@@ -210,9 +251,21 @@ public class JobService {
         return job;
     }
 
-    /** The technician's report on finished work. Only a completed job can be submitted. */
+    /**
+     * The technician's report on finished work, from the technician app: it must carry the before
+     * and after photos and the customer's sign-off. Only a completed job can be submitted.
+     */
     @Transactional
     public Job submitReport(UUID jobId, UUID technicianId, JobReportRequest report) {
+        return submitReport(jobId, technicianId, report, true);
+    }
+
+    /**
+     * {@code requireProof} false is the demo strip, which has no phone to take photos or a
+     * customer to sign; its report shows as having no sign-off.
+     */
+    @Transactional
+    public Job submitReport(UUID jobId, UUID technicianId, JobReportRequest report, boolean requireProof) {
         Job job = lock(jobId);
         requireHolder(job, technicianId);
         if (job.getStatus() != JobStatus.COMPLETE) {
@@ -224,9 +277,22 @@ public class JobService {
         job.setRootCause(Strings.blankToNull(Strings.cleanText(report.rootCause())));
         job.setRecommendations(Strings.blankToNull(Strings.cleanText(report.recommendations())));
         job.setLabourHours(report.labourHours());
-        job.setSubmittedAt(Instant.now());
-        job.setStatus(JobStatus.SUBMITTED);
-        jobs.save(job);
+
+        String signatureKey = null;
+        if (requireProof) {
+            proof.requirePhotos(jobId);
+            signatureKey = signOff(job, report.signOff());
+        }
+        try {
+            job.setSubmittedAt(Instant.now());
+            job.setStatus(JobStatus.SUBMITTED);
+            jobs.save(job);
+        } catch (RuntimeException e) {
+            if (signatureKey != null) {
+                proof.discardSignature(signatureKey);
+            }
+            throw e;
+        }
 
         if (report.parts() != null) {
             for (JobReportRequest.Part part : report.parts()) {
@@ -332,7 +398,33 @@ public class JobService {
                 job.getClosingNotes(),
                 job.getClosedBy() == null ? null : names.get(job.getClosedBy()),
                 entries(trail, names),
-                job.getStatus() == JobStatus.SUBMITTED);
+                job.getStatus() == JobStatus.SUBMITTED,
+                photos.findByJobIdOrderByCreatedAtAsc(jobId).stream().map(JobService::photo).toList(),
+                signOffOf(job),
+                new JobDetailResponse.Travel(
+                        job.getTravelMinutes(),
+                        job.getOnSiteMinutes(),
+                        job.getOnHoldMinutes(),
+                        job.getTravelDistanceKm(),
+                        job.getTravelDistanceSource(),
+                        job.getRouteDriveMinutes()));
+    }
+
+    private static JobDetailResponse.Photo photo(JobPhoto p) {
+        return new JobDetailResponse.Photo(p.getId(), p.getPhase(), p.getCreatedAt(),
+                p.getPhase() == PhotoPhase.BEFORE
+                        && p.getJobStatus() == JobStatus.COMPLETE);
+    }
+
+    private static JobDetailResponse.SignOff signOffOf(Job job) {
+        if (job.getSignOffSignedAt() == null) {
+            return null;
+        }
+        return new JobDetailResponse.SignOff(
+                job.getSignOffCustomerName(),
+                job.getSignOffSignatureKey() != null,
+                job.getSignOffWaivedReason(),
+                job.getSignOffSignedAt());
     }
 
     /** How many finished jobs a technician's list carries, after everything still in hand. */
@@ -404,6 +496,72 @@ public class JobService {
     }
 
     // --- internals ----------------------------------------------------------------------------
+
+    /**
+     * Records the customer's sign-off: a name and a signature, or the reason no customer could
+     * sign. Returns the stored signature's key (null when waived), so a failure can undo it.
+     */
+    private String signOff(Job job, JobReportRequest.SignOff signOff) {
+        if (signOff == null) {
+            throw ApiException.badRequest("The customer needs to sign the job card.");
+        }
+        String waived = Strings.blankToNull(Strings.cleanText(signOff.customerUnavailableReason()));
+        String name = Strings.blankToNull(Strings.cleanText(signOff.customerName()));
+        String signature = Strings.blankToNull(signOff.signaturePng());
+        String key = null;
+        if (waived != null) {
+            job.setSignOffWaivedReason(waived);
+            job.setSignOffCustomerName(name);
+        } else {
+            if (name == null) {
+                throw ApiException.badRequest("Enter the name of the customer signing.");
+            }
+            if (signature == null) {
+                throw ApiException.badRequest("The customer needs to sign the job card.");
+            }
+            key = proof.storeSignature(job.getId(), signature);
+            job.setSignOffCustomerName(name);
+            job.setSignOffSignatureKey(key);
+        }
+        job.setSignOffSignedAt(Instant.now());
+        return key;
+    }
+
+    /** Arrival: the time, where they were, and how far and long the journey was. */
+    private void arrive(Job job, Instant now, Double latitude, Double longitude) {
+        job.setArrivedAt(now);
+        job.setTravelMinutes(minutesBetween(job.getCreatedAt(), now));
+        if (latitude != null && longitude != null) {
+            job.setArrivalLatitude(BigDecimal.valueOf(latitude));
+            job.setArrivalLongitude(BigDecimal.valueOf(longitude));
+        }
+        // To the site if it was located; otherwise to where the phone said it arrived.
+        Incident incident = incidents.findById(job.getIncidentId()).orElse(null);
+        BigDecimal toLat = incident != null && incident.getSiteLatitude() != null
+                ? incident.getSiteLatitude() : job.getArrivalLatitude();
+        BigDecimal toLng = incident != null && incident.getSiteLongitude() != null
+                ? incident.getSiteLongitude() : job.getArrivalLongitude();
+        RouteEstimator.Estimate estimate =
+                routes.estimate(job.getStartLatitude(), job.getStartLongitude(), toLat, toLng);
+        if (estimate != null) {
+            job.setTravelDistanceKm(estimate.distanceKm());
+            job.setTravelDistanceSource(estimate.source());
+            job.setRouteDriveMinutes(estimate.driveMinutes());
+        }
+    }
+
+    /** How long the hold now ending lasted, from when it was put on hold. */
+    private int minutesOnHold(Job job, Instant now) {
+        return history.findByJobIdOrderByChangedAtDesc(job.getId()).stream()
+                .filter(h -> h.getStatus() == JobStatus.ON_HOLD)
+                .findFirst()
+                .map(h -> minutesBetween(h.getChangedAt(), now))
+                .orElse(0);
+    }
+
+    private static int minutesBetween(Instant from, Instant to) {
+        return from == null || to == null ? 0 : (int) Math.max(0, Duration.between(from, to).toMinutes());
+    }
 
     private Job lock(UUID jobId) {
         return jobs.findByIdForUpdate(jobId).orElseThrow(() -> ApiException.notFound("Job not found"));

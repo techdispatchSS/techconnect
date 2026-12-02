@@ -1,6 +1,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { RealtimeEvent, RealtimeService } from '../../../core/realtime/realtime.service';
@@ -69,6 +70,16 @@ function detail(status: JobStatus, overrides: Partial<JobDetail> = {}): JobDetai
       },
     ],
     canClose: status === 'SUBMITTED',
+    photos: [],
+    signOff: null,
+    travel: {
+      travelMinutes: null,
+      onSiteMinutes: null,
+      onHoldMinutes: 0,
+      distanceKm: null,
+      distanceSource: null,
+      routeDriveMinutes: null,
+    },
     ...overrides,
   };
 }
@@ -105,6 +116,8 @@ describe('JobDetailPage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: RealtimeService, useValue: { on: () => pushes } },
         provideRouter([]),
         {
@@ -148,6 +161,64 @@ describe('JobDetailPage', () => {
     await setup(detail('WORK_STARTED'));
     expect(buttonNamed('Close job')).toBeUndefined();
     expect(el.textContent).not.toContain("Technician's report");
+  });
+
+  it("shows the customer's sign-off, the photos and the trip", async () => {
+    await setup(
+      detail('SUBMITTED', {
+        resolutionNotes: 'Replaced the switch.',
+        signOff: {
+          customerName: 'Sipho Dlamini',
+          hasSignature: true,
+          waivedReason: null,
+          signedAt: '2026-12-02T10:30:00Z',
+        },
+        photos: [
+          { id: 'b1', phase: 'BEFORE', uploadedAt: '2026-12-02T08:10:00Z', takenAfterWork: false },
+          { id: 'a1', phase: 'AFTER', uploadedAt: '2026-12-02T10:20:00Z', takenAfterWork: false },
+        ],
+        travel: {
+          travelMinutes: 42,
+          onSiteMinutes: 135,
+          onHoldMinutes: 20,
+          distanceKm: 14.3,
+          distanceSource: 'ROAD',
+          routeDriveMinutes: 21,
+        },
+      }),
+    );
+    const http = TestBed.inject(HttpTestingController);
+
+    expect(el.textContent).toContain('Customer sign-off and photos');
+    expect(el.textContent).toContain('Sipho Dlamini');
+    expect(el.textContent).toContain('Before the work');
+    expect(el.textContent).toContain('After the work');
+    expect(el.textContent).toContain('42 min');
+    expect(el.textContent).toContain('14.3 km by road');
+    expect(el.textContent).toContain('Google estimates 21 min for the drive');
+    expect(el.textContent).toContain('2 h 15 min');
+    expect(el.textContent).toContain('not counting 20 min on hold');
+    http.expectOne('/v1/controller/jobs/j1/signature');
+    http.expectOne('/v1/controller/jobs/j1/photos/b1');
+    http.expectOne('/v1/controller/jobs/j1/photos/a1');
+  });
+
+  it('says plainly when nobody signed, and why', async () => {
+    await setup(
+      detail('SUBMITTED', {
+        resolutionNotes: 'Replaced the switch.',
+        signOff: {
+          customerName: null,
+          hasSignature: false,
+          waivedReason: 'Site manager had left',
+          signedAt: '2026-12-02T10:30:00Z',
+        },
+      }),
+    );
+
+    expect(el.textContent).toContain('Not signed by the customer.');
+    expect(el.textContent).toContain('Site manager had left');
+    TestBed.inject(HttpTestingController).expectNone('/v1/controller/jobs/j1/signature');
   });
 
   it('shows the report and closes a submitted job with the notes typed', async () => {

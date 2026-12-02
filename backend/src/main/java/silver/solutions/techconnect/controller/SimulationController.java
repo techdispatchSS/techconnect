@@ -99,7 +99,9 @@ public class SimulationController {
                 "Failed power-over-ethernet switch.",
                 "Fit a surge protector on this circuit and schedule a firmware update.",
                 new BigDecimal("2.50"),
-                List.of(new JobReportRequest.Part("24-port PoE switch", 1, "SN-DEMO-0001"))));
+                List.of(new JobReportRequest.Part("24-port PoE switch", 1, "SN-DEMO-0001"))),
+                // No phone to take photos and no customer to sign: shown as a report without a sign-off.
+                false);
         return jobService.detail(jobId);
     }
 

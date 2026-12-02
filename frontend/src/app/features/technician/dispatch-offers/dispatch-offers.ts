@@ -2,15 +2,18 @@ import { TitleCasePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, interval, merge, of, startWith, switchMap } from 'rxjs';
+import { Observable, catchError, from, interval, merge, of, startWith, switchMap } from 'rxjs';
 
 import { priorityTone } from '../../controller/job-format';
 import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { DeviceLocationService } from '../device-location.service';
 import { TechnicianApiService } from '../technician-api.service';
-import { DispatchOffer } from '../technician.models';
+import { Coordinates, DispatchAnswer, DispatchOffer } from '../technician.models';
 
 /** New offers arrive over the socket; this beat covers it being down. */
 const POLL_INTERVAL_MS = 30_000;
+/** How long accepting waits for the phone's position before going without it. */
+const LOCATION_WAIT_MS = 4_000;
 
 /** "7:05" left to answer, or null once the window has passed. */
 export function timeLeft(expiresAt: string, now: number): string | null {
@@ -35,6 +38,7 @@ export function timeLeft(expiresAt: string, now: number): string | null {
 export class DispatchOffers {
   private readonly api = inject(TechnicianApiService);
   private readonly realtime = inject(RealtimeService);
+  private readonly location = inject(DeviceLocationService);
 
   /** The job an accept opened, so the page around it can take the technician there. */
   readonly accepted = output<{ readonly offer: DispatchOffer; readonly jobId: string | null }>();
@@ -90,7 +94,7 @@ export class DispatchOffers {
     }
     this.answering.set(offer.dispatchId);
     this.notice.set(null);
-    (accept ? this.api.accept(offer.dispatchId) : this.api.decline(offer.dispatchId)).subscribe({
+    (accept ? this.acceptFromHere(offer) : this.api.decline(offer.dispatchId)).subscribe({
       next: (answer) => {
         this.answering.set(null);
         this.all.update((all) => (all ?? []).filter((o) => o.dispatchId !== offer.dispatchId));
@@ -117,5 +121,22 @@ export class DispatchOffers {
         this.refresh();
       },
     });
+  }
+
+  /**
+   * Shares where the technician is first, so the job records where they set off from and the
+   * controller sees how far they travelled. A refused or slow fix never holds up the accept.
+   */
+  private acceptFromHere(offer: DispatchOffer): Observable<DispatchAnswer> {
+    const fix = Promise.race([
+      this.location.current().catch(() => null),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), LOCATION_WAIT_MS)),
+    ]);
+    return from(fix).pipe(
+      switchMap((at: Coordinates | null) =>
+        at ? this.api.reportLocation(at).pipe(catchError(() => of(null))) : of(null),
+      ),
+      switchMap(() => this.api.accept(offer.dispatchId)),
+    );
   }
 }

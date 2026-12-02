@@ -17,7 +17,7 @@ export class PhotoShrinker {
       return file;
     }
     try {
-      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const bitmap = await this.decode(file);
       const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(bitmap.width * scale);
@@ -34,6 +34,27 @@ export class PhotoShrinker {
       return blob ?? file;
     } catch {
       return file;
+    }
+  }
+
+  /**
+   * Decodes the photo already scaled down to {@link MAX_EDGE} wide where the browser can, so a
+   * full-size camera photo (around 50 MB once decoded) is never held in memory on a small phone.
+   * The canvas step then caps the longest edge.
+   */
+  private async decode(file: File): Promise<ImageBitmap> {
+    // A small file is a small picture: decoding it at 1600 wide would only enlarge it.
+    if (file.size < 1_500_000) {
+      return createImageBitmap(file, { imageOrientation: 'from-image' });
+    }
+    try {
+      return await createImageBitmap(file, {
+        imageOrientation: 'from-image',
+        resizeWidth: MAX_EDGE,
+        resizeQuality: 'high',
+      });
+    } catch {
+      return createImageBitmap(file, { imageOrientation: 'from-image' });
     }
   }
 }

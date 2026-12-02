@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { RealtimeEvent, RealtimeService } from '../../../core/realtime/realtime.service';
 
+import { DeviceLocationService } from '../device-location.service';
 import { TechnicianApiService } from '../technician-api.service';
 import { DispatchOffer } from '../technician.models';
 import { DispatchOffers, timeLeft } from './dispatch-offers';
@@ -48,7 +49,15 @@ describe('DispatchOffers', () => {
     offers: ReturnType<typeof vi.fn>;
     accept: ReturnType<typeof vi.fn>;
     decline: ReturnType<typeof vi.fn>;
+    reportLocation: ReturnType<typeof vi.fn>;
   };
+  let location: { current: ReturnType<typeof vi.fn> };
+
+  /** Lets the position lookup before an accept settle. */
+  async function settle(fixture: ComponentFixture<DispatchOffers>): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+  }
 
   function setup(offers: DispatchOffer[]): ComponentFixture<DispatchOffers> {
     api.offers.mockReturnValue(of(offers));
@@ -58,6 +67,7 @@ describe('DispatchOffers', () => {
         provideZonelessChangeDetection(),
         { provide: RealtimeService, useValue: { on: () => pushes } },
         { provide: TechnicianApiService, useValue: api },
+        { provide: DeviceLocationService, useValue: location },
       ],
     });
     const fixture = TestBed.createComponent(DispatchOffers);
@@ -78,7 +88,9 @@ describe('DispatchOffers', () => {
   }
 
   beforeEach(() => {
-    api = { offers: vi.fn(), accept: vi.fn(), decline: vi.fn() };
+    api = { offers: vi.fn(), accept: vi.fn(), decline: vi.fn(), reportLocation: vi.fn() };
+    api.reportLocation.mockReturnValue(of({}));
+    location = { current: vi.fn().mockResolvedValue({ latitude: -26.2041, longitude: 28.0473 }) };
   });
 
   it('shows what the technician needs to decide, with the time left', () => {
@@ -116,14 +128,17 @@ describe('DispatchOffers', () => {
     expect(el(fixture).textContent).toContain('The first to accept gets it.');
   });
 
-  it('accepts in one tap and tells the page the technician is now on a job', () => {
+  it('accepts in one tap and tells the page the technician is now on a job', async () => {
     const fixture = setup([offer()]);
     const accepted = vi.fn();
     fixture.componentInstance.accepted.subscribe(accepted);
     api.accept.mockReturnValue(of({ dispatchId: 'd1', outcome: 'ACCEPTED', jobId: 'j9' }));
 
     click(fixture, 'Accept');
+    await settle(fixture);
 
+    // Where they set off from goes first, so the job can measure the trip.
+    expect(api.reportLocation).toHaveBeenCalledWith({ latitude: -26.2041, longitude: 28.0473 });
     expect(api.accept).toHaveBeenCalledWith('d1');
     expect(accepted).toHaveBeenCalledWith({
       offer: expect.objectContaining({ dispatchId: 'd1' }),
@@ -146,7 +161,19 @@ describe('DispatchOffers', () => {
     expect(el(fixture).querySelector('.do-card')).toBeNull();
   });
 
-  it("says why when someone else got there first, and shows what's really left", () => {
+  it('accepts without a position when the phone will not give one', async () => {
+    location.current.mockRejectedValue(new Error('denied'));
+    const fixture = setup([offer()]);
+    api.accept.mockReturnValue(of({ dispatchId: 'd1', outcome: 'ACCEPTED', jobId: 'j9' }));
+
+    click(fixture, 'Accept');
+    await settle(fixture);
+
+    expect(api.reportLocation).not.toHaveBeenCalled();
+    expect(api.accept).toHaveBeenCalledWith('d1');
+  });
+
+  it("says why when someone else got there first, and shows what's really left", async () => {
     const fixture = setup([offer()]);
     api.accept.mockReturnValue(
       throwError(
@@ -160,6 +187,7 @@ describe('DispatchOffers', () => {
     api.offers.mockReturnValue(of([]));
 
     click(fixture, 'Accept');
+    await settle(fixture);
 
     expect(el(fixture).textContent).toContain('Another technician has already accepted this job.');
     expect(el(fixture).querySelector('.do-card')).toBeNull();

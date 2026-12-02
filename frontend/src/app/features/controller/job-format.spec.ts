@@ -1,4 +1,11 @@
-import { elapsedLabel, progressOf, slaCountdown, statusTone } from './job-format';
+import {
+  distanceLabel,
+  elapsedLabel,
+  minutesLabel,
+  progressOf,
+  slaCountdown,
+  statusTone,
+} from './job-format';
 
 const NOW = Date.parse('2026-10-14T10:00:00Z');
 const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString();
@@ -54,5 +61,33 @@ describe('job status', () => {
     const values = order.map(progressOf);
     expect([...values].sort((a, b) => a - b)).toEqual(values);
     expect(progressOf('CLOSED')).toBe(1);
+  });
+});
+
+describe('minutesLabel', () => {
+  it('reads as minutes, then hours and minutes', () => {
+    expect(minutesLabel(null)).toBe('—');
+    expect(minutesLabel(0)).toBe('0 min');
+    expect(minutesLabel(59)).toBe('59 min');
+    expect(minutesLabel(65)).toBe('1 h 05 min');
+  });
+});
+
+describe('distanceLabel', () => {
+  const travel = {
+    travelMinutes: 10,
+    onSiteMinutes: null,
+    onHoldMinutes: 0,
+    routeDriveMinutes: null,
+  };
+
+  it('says whether the distance is by road or a straight line', () => {
+    expect(distanceLabel({ ...travel, distanceKm: 14.3, distanceSource: 'ROAD' })).toBe(
+      '14.3 km by road',
+    );
+    expect(distanceLabel({ ...travel, distanceKm: 10.8, distanceSource: 'STRAIGHT_LINE' })).toBe(
+      '10.8 km in a straight line',
+    );
+    expect(distanceLabel({ ...travel, distanceKm: null, distanceSource: null })).toBeNull();
   });
 });

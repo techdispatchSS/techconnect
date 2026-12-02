@@ -55,6 +55,10 @@
       }
     </header>
 
+    @if (showPhotos()) {
+      <app-job-photos [jobId]="id()" [detail]="current.detail" (changed)="job.set($event)" />
+    }
+
     @if (steps().length > 0) {
       <div class="tj-actions">
         @if (pending(); as step) {
@@ -111,8 +115,15 @@
           <p class="tj-error" role="alert">{{ message }}</p>
         }
       </div>
-    } @else if (current.detail.job.status === 'COMPLETE') {
-      <app-job-report-form [jobId]="id()" (submitted)="job.set($event)" (stale)="load()" />
+    }
+
+    @if (current.detail.job.status === 'COMPLETE') {
+      <app-job-report-form
+        [jobId]="id()"
+        [photoCounts]="photoCounts()"
+        (submitted)="job.set($event)"
+        (stale)="load()"
+      />
     } @else if (current.detail.job.status === 'SUBMITTED') {
       <p class="tj-next">Report submitted. The controller will review it and close the job.</p>
     } @else if (current.detail.job.status === 'CLOSED') {
@@ -175,6 +186,23 @@
                   <span class="tj-why">Serial {{ part.serialNumber }}</span>
                 }
               </dd>
+            }
+          }
+          @if (current.detail.signOff; as signOff) {
+            <dt>Customer sign-off</dt>
+            @if (signOff.waivedReason) {
+              <dd>Not signed: {{ signOff.waivedReason }}</dd>
+            } @else {
+              <dd>{{ signOff.customerName }}, {{ signOff.signedAt | date: 'd MMM y, HH:mm' }}</dd>
+              @if (signOff.hasSignature) {
+                <dd>
+                  <app-auth-image
+                    class="tj-signature"
+                    [src]="'/v1/technician/jobs/' + id() + '/signature'"
+                    alt="The customer's signature"
+                  />
+                </dd>
+              }
             }
           }
           @if (current.detail.closingNotes) {

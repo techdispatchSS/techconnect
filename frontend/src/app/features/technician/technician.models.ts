@@ -59,6 +59,17 @@ export interface JobReport {
     readonly quantity: number;
     readonly serialNumber: string | null;
   }[];
+  readonly signOff: JobSignOff;
+}
+
+/**
+ * The customer's sign-off: their name and finger signature (a PNG data URL), or the reason no
+ * customer could sign.
+ */
+export interface JobSignOff {
+  readonly customerName: string | null;
+  readonly signaturePng: string | null;
+  readonly customerUnavailableReason: string | null;
 }
 
 /** `GET /api/v1/technician/push/config` — null values unless enabled. None of this is secret. */

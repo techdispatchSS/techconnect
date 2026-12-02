@@ -308,6 +308,43 @@ export interface JobDetail {
   /** Oldest first. */
   history: JobHistoryEntry[];
   canClose: boolean;
+  /** Before and after photos, oldest first. Each image is fetched on its own. */
+  photos: JobPhoto[];
+  /** Null until the report is in, and for a demo report. */
+  signOff: JobSignOff | null;
+  travel: JobTravel;
+}
+
+export type PhotoPhase = 'BEFORE' | 'AFTER';
+
+export interface JobPhoto {
+  id: string;
+  phase: PhotoPhase;
+  uploadedAt: string;
+  /** A "before" photo that only arrived once the work was complete. */
+  takenAfterWork: boolean;
+}
+
+/** Either a name and a signature, or the reason nobody could sign. `signedAt` is the server's. */
+export interface JobSignOff {
+  customerName: string | null;
+  hasSignature: boolean;
+  waivedReason: string | null;
+  signedAt: string;
+}
+
+/** ROAD: a driving route from Google; STRAIGHT_LINE: as the crow flies. */
+export type DistanceSource = 'ROAD' | 'STRAIGHT_LINE';
+
+/** Measured from the status changes. On site excludes time on hold. */
+export interface JobTravel {
+  travelMinutes: number | null;
+  onSiteMinutes: number | null;
+  onHoldMinutes: number;
+  distanceKm: number | null;
+  distanceSource: DistanceSource | null;
+  /** Google's driving-time estimate for the route; null for a straight line. */
+  routeDriveMinutes: number | null;
 }
 
 export interface JobCounts {
@@ -363,6 +400,15 @@ export interface Report {
     averageLabourHours: number | null;
     averageHoursToClose: number | null;
   };
+  /** Of the jobs created in the range. */
+  travel: {
+    averageTravelMinutes: number | null;
+    averageOnSiteMinutes: number | null;
+    averageDistanceKm: number | null;
+    totalDistanceKm: number | null;
+    roadDistances: number;
+    straightLineDistances: number;
+  };
   byPriority: {
     priority: IncidentPriority;
     created: number;
@@ -380,6 +426,10 @@ export interface Report {
     jobs: number;
     jobsClosed: number;
     averageLabourHours: number | null;
+    /** Totals over their jobs in the range. */
+    travelHours: number | null;
+    onSiteHours: number | null;
+    distanceKm: number | null;
   }[];
   daily: { date: string; created: number; closed: number }[];
 }

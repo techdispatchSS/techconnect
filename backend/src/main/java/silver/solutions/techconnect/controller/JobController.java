@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,6 +18,7 @@ import silver.solutions.techconnect.dto.response.controller.JobCountsResponse;
 import silver.solutions.techconnect.dto.response.controller.JobDetailResponse;
 import silver.solutions.techconnect.dto.response.controller.JobSummaryResponse;
 import silver.solutions.techconnect.security.AuthenticatedUser;
+import silver.solutions.techconnect.service.JobProofService;
 import silver.solutions.techconnect.service.JobService;
 
 /**
@@ -29,9 +31,11 @@ import silver.solutions.techconnect.service.JobService;
 public class JobController {
 
     private final JobService jobs;
+    private final JobProofService proof;
 
-    public JobController(JobService jobs) {
+    public JobController(JobService jobs, JobProofService proof) {
         this.jobs = jobs;
+        this.proof = proof;
     }
 
     @GetMapping
@@ -57,6 +61,18 @@ public class JobController {
     @GetMapping("/{id}/history")
     public List<JobDetailResponse.HistoryEntry> history(@PathVariable UUID id) {
         return jobs.history(id);
+    }
+
+    /** A before or after photo from the job card. */
+    @GetMapping("/{id}/photos/{photoId}")
+    public ResponseEntity<byte[]> photo(@PathVariable UUID id, @PathVariable UUID photoId) {
+        return JobImages.response(proof.photo(id, photoId, null));
+    }
+
+    /** The customer's finger signature from the job card. */
+    @GetMapping("/{id}/signature")
+    public ResponseEntity<byte[]> signature(@PathVariable UUID id) {
+        return JobImages.response(proof.signature(id, null));
     }
 
     /** Signs off a submitted job; the incident closes with it. 409 unless it is submitted. */

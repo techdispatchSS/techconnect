@@ -134,6 +134,58 @@
     </button>
   }
 
+  <h4 class="jr-subtitle">Customer sign-off</h4>
+  <p class="jr-lead jr-lead--plain">
+    Hand the phone to the customer to confirm the work was done. Signed
+    {{ today | date: 'd MMMM y' }}.
+  </p>
+  @if (photosMissing()) {
+    <p class="jr-field-error">
+      Take {{ required }} before and {{ required }} after photos above first ({{
+        photoCounts().before
+      }}
+      before, {{ photoCounts().after }} after so far).
+    </p>
+  }
+
+  <label class="jr-check">
+    <input type="checkbox" formControlName="customerUnavailable" />
+    No customer is available to sign
+  </label>
+
+  @if (form.controls.customerUnavailable.value) {
+    <div class="controller-field">
+      <label for="jr-unavailable">Why not?</label>
+      <textarea
+        id="jr-unavailable"
+        class="controller-input"
+        rows="2"
+        maxlength="500"
+        formControlName="unavailableReason"
+        [class.jr-input--bad]="signOffTried() && signOffProblem() !== null"
+      ></textarea>
+      <p class="jr-hint">The controller sees this instead of a signature.</p>
+    </div>
+  } @else {
+    <div class="controller-field">
+      <label for="jr-customer">Customer's name</label>
+      <input
+        id="jr-customer"
+        class="controller-input"
+        type="text"
+        maxlength="200"
+        autocomplete="off"
+        appTrimOnBlur
+        formControlName="customerName"
+        [class.jr-input--bad]="signOffTried() && !form.controls.customerName.value.trim()"
+      />
+    </div>
+    <div class="controller-field">
+      <span class="jr-label">Customer's signature</span>
+      <app-signature-pad (changed)="signature.set($event)" />
+    </div>
+  }
+
   @if (error(); as message) {
     <p class="jr-error" role="alert">{{ message }}</p>
   }

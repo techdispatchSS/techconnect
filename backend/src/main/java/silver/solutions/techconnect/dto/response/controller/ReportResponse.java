@@ -18,6 +18,7 @@ public record ReportResponse(
         Sla sla,
         Dispatching dispatching,
         Jobs jobs,
+        Travel travel,
         List<PriorityRow> byPriority,
         List<TechnicianRow> byTechnician,
         List<DayRow> daily) {
@@ -51,6 +52,20 @@ public record ReportResponse(
             Double averageHoursToClose) {
     }
 
+    /**
+     * Of the jobs created in the range. Times come from the status changes: travel is accepted to
+     * arrived; on site is arrived to complete, less time on hold. A distance is a road route when
+     * a routing service is configured, otherwise a straight line; the counts say which.
+     */
+    public record Travel(
+            Double averageTravelMinutes,
+            Double averageOnSiteMinutes,
+            Double averageDistanceKm,
+            Double totalDistanceKm,
+            long roadDistances,
+            long straightLineDistances) {
+    }
+
     public record PriorityRow(
             IncidentPriority priority, long created, long closed, long withinSla, long late) {
     }
@@ -64,7 +79,11 @@ public record ReportResponse(
             long noResponse,
             long jobs,
             long jobsClosed,
-            Double averageLabourHours) {
+            Double averageLabourHours,
+            /** Totals over their jobs in the range; null when none had the figure. */
+            Double travelHours,
+            Double onSiteHours,
+            Double distanceKm) {
     }
 
     public record DayRow(LocalDate date, long created, long closed) {

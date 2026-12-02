@@ -1,0 +1,97 @@
+<section class="controller-card jp-card" aria-labelledby="jp-title">
+  <h3 id="jp-title" class="jp-title">Photos</h3>
+  @if (!locked()) {
+    <p class="jp-lead">
+      Take {{ required }} photos before you start and {{ required }} once the work is done. The
+      controller and the customer's sign-off rely on them.
+    </p>
+  }
+
+  <ng-template #photoGrid let-photos let-phase="phase">
+    @if (photos.length > 0) {
+      <ul class="jp-grid">
+        @for (photo of photos; track photo.id) {
+          <li class="jp-item">
+            <app-auth-image
+              class="jp-thumb"
+              [src]="photoUrl(photo)"
+              [alt]="(phase === 'BEFORE' ? 'Before' : 'After') + ' photo ' + ($index + 1)"
+            />
+            @if (photo.takenAfterWork) {
+              <span class="jp-flag">Taken after the work</span>
+            }
+            @if (!locked()) {
+              <button
+                type="button"
+                class="jp-remove"
+                [disabled]="busy() !== null"
+                (click)="remove(photo)"
+                [attr.aria-label]="'Remove photo ' + ($index + 1)"
+              >
+                ×
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </ng-template>
+
+  <div class="jp-phase">
+    <h4 class="jp-subtitle">
+      Before the work
+      <span class="jp-count" [class.jp-count--done]="before().length >= required"
+        >{{ before().length }} of {{ required }}</span
+      >
+    </h4>
+    <ng-container
+      *ngTemplateOutlet="photoGrid; context: { $implicit: before(), phase: 'BEFORE' }"
+    />
+    @if (canAddBefore() && !locked()) {
+      <label class="controller-btn controller-btn-secondary controller-btn-block jp-take">
+        <input
+          type="file"
+          accept="image/*"
+          capture="environment"
+          class="jp-input"
+          [disabled]="busy() !== null"
+          (change)="chosen('BEFORE', $event)"
+        />
+        {{ busy() === 'BEFORE' ? 'Sending…' : 'Take a before photo' }}
+      </label>
+    } @else if (status() === 'EN_ROUTE') {
+      <p class="jp-hint">You can take these once you're on site.</p>
+    }
+  </div>
+
+  @if (showAfter()) {
+    <div class="jp-phase">
+      <h4 class="jp-subtitle">
+        After the work
+        <span class="jp-count" [class.jp-count--done]="after().length >= required"
+          >{{ after().length }} of {{ required }}</span
+        >
+      </h4>
+      <ng-container
+        *ngTemplateOutlet="photoGrid; context: { $implicit: after(), phase: 'AFTER' }"
+      />
+      @if (canAddAfter() && !locked()) {
+        <label class="controller-btn controller-btn-secondary controller-btn-block jp-take">
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            class="jp-input"
+            [disabled]="busy() !== null"
+            (change)="chosen('AFTER', $event)"
+          />
+          {{ busy() === 'AFTER' ? 'Sending…' : 'Take an after photo' }}
+        </label>
+      }
+    </div>
+  }
+
+  @if (error(); as message) {
+    <p class="jp-error" role="alert">{{ message }}</p>
+  }
+</section>

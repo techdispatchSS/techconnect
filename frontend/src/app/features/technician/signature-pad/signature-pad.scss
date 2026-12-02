@@ -1,0 +1,50 @@
+:host {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.sp-box {
+  position: relative;
+  height: 11rem;
+  border: 1.5px dashed var(--controller-color-divider-strong);
+  border-radius: 0.75rem;
+  // Always white: the signature is drawn in dark ink and saved as it looks here.
+  background: #fff;
+  overflow: hidden;
+
+  &--signed {
+    border-style: solid;
+  }
+}
+
+.sp-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  // The finger draws; it must not scroll the page or zoom.
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.sp-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #9ca3af;
+  font-size: 1.1rem;
+  pointer-events: none;
+}
+
+.sp-line {
+  position: absolute;
+  left: 1.25rem;
+  right: 1.25rem;
+  bottom: 2.25rem;
+  border-bottom: 1px solid #d1d5db;
+  pointer-events: none;
+}
+
+.sp-clear {
+  justify-self: start;
+}

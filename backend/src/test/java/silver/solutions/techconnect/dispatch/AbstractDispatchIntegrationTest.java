@@ -1,19 +1,30 @@
 package silver.solutions.techconnect.dispatch;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import silver.solutions.techconnect.AbstractPostgresIntegrationTest;
+import silver.solutions.techconnect.application.InMemoryDocumentStorage;
+import silver.solutions.techconnect.application.TestFiles;
 import silver.solutions.techconnect.entity.Incident;
 import silver.solutions.techconnect.entity.IncidentPriority;
 import silver.solutions.techconnect.entity.IncidentStatus;
@@ -35,7 +46,29 @@ import silver.solutions.techconnect.service.NotificationService;
  * assert on must be created by the test itself rather than assumed to be absent.
  */
 @AutoConfigureMockMvc
+@Import(AbstractDispatchIntegrationTest.ProofStorage.class)
 abstract class AbstractDispatchIntegrationTest extends AbstractPostgresIntegrationTest {
+
+    /** Job photos and signatures go to memory, not S3 (S3 has its own integration test). */
+    @TestConfiguration
+    static class ProofStorage {
+        @Bean
+        @Primary
+        InMemoryDocumentStorage jobProofStorage() {
+            return new InMemoryDocumentStorage();
+        }
+    }
+
+    /** A real PNG, base64, as a phone's signature pad would send it. */
+    static final String SIGNATURE = "data:image/png;base64,"
+            + Base64.getEncoder().encodeToString(TestFiles.png());
+
+    /** A report body with the customer's signed sign-off added to it. */
+    static String signed(String report) {
+        String body = report.strip();
+        return body.substring(0, body.length() - 1)
+                + ",\"signOff\":{\"customerName\":\"Thandi Mokoena\",\"signaturePng\":\"" + SIGNATURE + "\"}}";
+    }
 
     static final String PASSWORD = "SharedPassw0rd!23";
 
@@ -114,6 +147,33 @@ abstract class AbstractDispatchIntegrationTest extends AbstractPostgresIntegrati
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.token");
+    }
+
+    /** Uploads a job photo as the technician. */
+    ResultActions photo(String token, UUID jobId, String phase) throws Exception {
+        return mvc.perform(multipart("/v1/technician/jobs/{id}/photos", jobId)
+                .file(new MockMultipartFile("file", "site.jpg", "image/jpeg", TestFiles.jpeg()))
+                .param("phase", phase)
+                .header("Authorization", "Bearer " + token));
+    }
+
+    /** Moves an accepted job to complete, taking two before and two after photos on the way. */
+    void workToCompleteWithPhotos(String token, UUID jobId) throws Exception {
+        step(token, jobId, "ON_SITE");
+        photo(token, jobId, "BEFORE").andExpect(status().isOk());
+        photo(token, jobId, "BEFORE").andExpect(status().isOk());
+        step(token, jobId, "WORK_STARTED");
+        step(token, jobId, "COMPLETE");
+        photo(token, jobId, "AFTER").andExpect(status().isOk());
+        photo(token, jobId, "AFTER").andExpect(status().isOk());
+    }
+
+    private void step(String token, UUID jobId, String status) throws Exception {
+        mvc.perform(put("/v1/technician/jobs/{id}/status", jobId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"%s\"}".formatted(status)))
+                .andExpect(status().isOk());
     }
 
     /** Creates a dispatch as the Controller and returns its id. */

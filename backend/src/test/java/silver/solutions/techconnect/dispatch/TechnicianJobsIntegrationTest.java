@@ -229,16 +229,14 @@ class TechnicianJobsIntegrationTest extends AbstractDispatchIntegrationTest {
     }
 
     private void workToComplete(String token, UUID jobId) throws Exception {
-        for (String step : new String[] {"ON_SITE", "WORK_STARTED", "COMPLETE"}) {
-            move(token, jobId, step, null).andExpect(status().isOk());
-        }
+        workToCompleteWithPhotos(token, jobId);
     }
 
     private ResultActions submit(String token, UUID jobId, String body) throws Exception {
         return mvc.perform(post("/v1/technician/jobs/{id}/submit", jobId)
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(body));
+                .content(body.contains("signOff") ? body : signed(body)));
     }
 
     private ResultActions job(String token, UUID jobId) throws Exception {

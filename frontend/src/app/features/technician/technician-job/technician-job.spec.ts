@@ -6,6 +6,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { RealtimeEvent, RealtimeService } from '../../../core/realtime/realtime.service';
 
 import { JobDetail, JobStatus } from '../../controller/controller.models';
+import { DeviceLocationService } from '../device-location.service';
 import { TechnicianApiService } from '../technician-api.service';
 import { MyJob } from '../technician.models';
 import { TechnicianJob } from './technician-job';
@@ -57,6 +58,16 @@ function myJob(status: JobStatus, nextSteps: JobStatus[]): MyJob {
       },
     ],
     canClose: false,
+    photos: [],
+    signOff: null,
+    travel: {
+      travelMinutes: null,
+      onSiteMinutes: null,
+      onHoldMinutes: 0,
+      distanceKm: null,
+      distanceSource: null,
+      routeDriveMinutes: null,
+    },
   };
   return { detail, nextSteps };
 }
@@ -64,6 +75,13 @@ function myJob(status: JobStatus, nextSteps: JobStatus[]): MyJob {
 describe('TechnicianJob', () => {
   const pushes = new Subject<RealtimeEvent>();
   let api: { myJob: ReturnType<typeof vi.fn>; updateJobStatus: ReturnType<typeof vi.fn> };
+  let location: { current: ReturnType<typeof vi.fn> };
+
+  /** Lets the position lookup on arrival settle. */
+  async function settle(fixture: ComponentFixture<TechnicianJob>): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+  }
 
   function setup(start: Observable<MyJob>): ComponentFixture<TechnicianJob> {
     api.myJob.mockReturnValue(start);
@@ -74,6 +92,7 @@ describe('TechnicianJob', () => {
         { provide: RealtimeService, useValue: { on: () => pushes } },
         provideRouter([]),
         { provide: TechnicianApiService, useValue: api },
+        { provide: DeviceLocationService, useValue: location },
       ],
     });
     const fixture = TestBed.createComponent(TechnicianJob);
@@ -102,6 +121,7 @@ describe('TechnicianJob', () => {
 
   beforeEach(() => {
     api = { myJob: vi.fn(), updateJobStatus: vi.fn() };
+    location = { current: vi.fn().mockResolvedValue({ latitude: -26.1077, longitude: 28.0568 }) };
   });
 
   it('shows who to see, how to get there, and the history', () => {
@@ -143,15 +163,41 @@ describe('TechnicianJob', () => {
     expect(api.myJob).toHaveBeenCalledTimes(2);
   });
 
-  it('moves the job on with one tap and shows the next steps the server allows', () => {
+  it('moves the job on with one tap, saying where they arrived, and shows the next steps', async () => {
     const fixture = setup(of(myJob('EN_ROUTE', ['ON_SITE'])));
     expect(buttons(fixture)).toEqual(["I've arrived"]);
     api.updateJobStatus.mockReturnValue(of(myJob('ON_SITE', ['WORK_STARTED'])));
 
     click(fixture, "I've arrived");
+    await settle(fixture);
 
-    expect(api.updateJobStatus).toHaveBeenCalledWith('j1', 'ON_SITE', undefined);
+    expect(api.updateJobStatus).toHaveBeenCalledWith('j1', 'ON_SITE', undefined, {
+      latitude: -26.1077,
+      longitude: 28.0568,
+    });
     expect(buttons(fixture)).toEqual(['Start work']);
+  });
+
+  it('still arrives when the phone will not say where it is', async () => {
+    location.current.mockRejectedValue(new Error('denied'));
+    const fixture = setup(of(myJob('EN_ROUTE', ['ON_SITE'])));
+    api.updateJobStatus.mockReturnValue(of(myJob('ON_SITE', ['WORK_STARTED'])));
+
+    click(fixture, "I've arrived");
+    await settle(fixture);
+
+    expect(api.updateJobStatus).toHaveBeenCalledWith('j1', 'ON_SITE', undefined, null);
+  });
+
+  it('shows the photos panel from arriving on site', () => {
+    expect(
+      (setup(of(myJob('EN_ROUTE', ['ON_SITE']))).nativeElement as HTMLElement).querySelector(
+        'app-job-photos',
+      ),
+    ).toBeNull();
+    TestBed.resetTestingModule();
+    const onSite = setup(of(myJob('ON_SITE', ['WORK_STARTED'])));
+    expect(el(onSite).querySelector('app-job-photos')).not.toBeNull();
   });
 
   it('makes navigating the main thing while en route, and arriving the next', () => {
@@ -239,7 +285,7 @@ describe('TechnicianJob', () => {
     expect(el(fixture).querySelector('app-job-report-form')).not.toBeNull();
   });
 
-  it('shows where the job really is when the server refuses a step', () => {
+  it('shows where the job really is when the server refuses a step', async () => {
     const fixture = setup(of(myJob('EN_ROUTE', ['ON_SITE'])));
     api.updateJobStatus.mockReturnValue(
       throwError(
@@ -253,6 +299,7 @@ describe('TechnicianJob', () => {
     api.myJob.mockReturnValue(of(myJob('ON_SITE', ['WORK_STARTED'])));
 
     click(fixture, "I've arrived");
+    await settle(fixture);
 
     expect(el(fixture).textContent).toContain('A job that is on site cannot move to on site.');
     expect(buttons(fixture)).toContain('Start work');

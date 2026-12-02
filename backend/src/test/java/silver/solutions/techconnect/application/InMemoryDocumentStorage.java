@@ -7,9 +7,9 @@ import silver.solutions.techconnect.exception.ApiException;
 import silver.solutions.techconnect.service.DocumentStorage;
 
 /** Stands in for S3 in flow tests (S3 itself is covered by S3DocumentStorageIntegrationTest). */
-class InMemoryDocumentStorage implements DocumentStorage {
+public class InMemoryDocumentStorage implements DocumentStorage {
 
-    final Map<String, byte[]> objects = new ConcurrentHashMap<>();
+    public final Map<String, byte[]> objects = new ConcurrentHashMap<>();
 
     /** When set, the Nth upload (1-based) fails, to prove a half-stored submission is undone. */
     volatile int failOnPutNumber = 0;

@@ -8,11 +8,11 @@ import java.nio.charset.StandardCharsets;
 import javax.imageio.ImageIO;
 
 /** Real, valid file bytes for upload tests, so a pass means the genuine article is accepted. */
-final class TestFiles {
+public final class TestFiles {
 
     private TestFiles() {}
 
-    static byte[] pdf() {
+    public static byte[] pdf() {
         return pdfWith("");
     }
 
@@ -25,11 +25,11 @@ final class TestFiles {
         return body.getBytes(StandardCharsets.ISO_8859_1);
     }
 
-    static byte[] png() {
+    public static byte[] png() {
         return image("png");
     }
 
-    static byte[] jpeg() {
+    public static byte[] jpeg() {
         return image("jpg");
     }
 

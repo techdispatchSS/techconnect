@@ -8,10 +8,13 @@ import { filter } from 'rxjs';
 import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { JOB_STATUS_LABELS, JobStatus } from '../../controller/controller.models';
 import { priorityTone } from '../../controller/job-format';
+import { AuthImage } from '../../../shared/auth-image/auth-image';
+import { DeviceLocationService } from '../device-location.service';
+import { JobPhotos } from '../job-photos/job-photos';
 import { JobReportForm } from '../job-report-form/job-report-form';
 import { CONFIRM_STEPS, STEP_LABELS, directionsUrl, orderSteps } from '../job-steps';
 import { TechnicianApiService } from '../technician-api.service';
-import { MyJob } from '../technician.models';
+import { Coordinates, MyJob } from '../technician.models';
 
 /**
  * One of the technician's jobs (FR-06): who to see and where, and the next step to tap. The
@@ -21,7 +24,7 @@ import { MyJob } from '../technician.models';
  */
 @Component({
   selector: 'app-technician-job',
-  imports: [DatePipe, JobReportForm, RouterLink, TitleCasePipe],
+  imports: [AuthImage, DatePipe, JobPhotos, JobReportForm, RouterLink, TitleCasePipe],
   templateUrl: './technician-job.html',
   styleUrl: './technician-job.scss',
 })
@@ -29,6 +32,10 @@ export class TechnicianJob implements OnInit {
   private readonly api = inject(TechnicianApiService);
   private readonly realtime = inject(RealtimeService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly location = inject(DeviceLocationService);
+
+  /** How long arriving waits for the phone's position before going without it. */
+  static readonly LOCATION_WAIT_MS = 5_000;
 
   /** The route's `:id`, bound by the router. */
   readonly id = input.required<string>();
@@ -57,6 +64,19 @@ export class TechnicianJob implements OnInit {
   readonly showNavigate = computed(() => {
     const status = this.job()?.detail.job.status;
     return !!this.directions() && !!status && !['COMPLETE', 'SUBMITTED', 'CLOSED'].includes(status);
+  });
+
+  /** Photos are part of the card from arriving on site onwards. */
+  readonly showPhotos = computed(() => {
+    const status = this.job()?.detail.job.status;
+    return !!status && status !== 'EN_ROUTE';
+  });
+  readonly photoCounts = computed(() => {
+    const photos = this.job()?.detail.photos ?? [];
+    return {
+      before: photos.filter((p) => p.phase === 'BEFORE').length,
+      after: photos.filter((p) => p.phase === 'AFTER').length,
+    };
   });
 
   ngOnInit(): void {
@@ -114,7 +134,20 @@ export class TechnicianJob implements OnInit {
     }
     this.saving.set(true);
     this.error.set(null);
-    this.api.updateJobStatus(this.id(), step, reason).subscribe({
+    if (step === 'ON_SITE') {
+      // Where they arrived, for the travel distance. Best effort: no fix, no distance.
+      void this.position().then((at) => this.post(step, reason, at));
+    } else {
+      this.post(step, reason);
+    }
+  }
+
+  private post(step: JobStatus, reason?: string, at?: Coordinates | null): void {
+    const call =
+      at === undefined
+        ? this.api.updateJobStatus(this.id(), step, reason)
+        : this.api.updateJobStatus(this.id(), step, reason, at);
+    call.subscribe({
       next: (job) => {
         this.saving.set(false);
         this.pending.set(null);
@@ -136,5 +169,14 @@ export class TechnicianJob implements OnInit {
         }
       },
     });
+  }
+
+  private position(): Promise<Coordinates | null> {
+    return Promise.race([
+      this.location.current().catch(() => null),
+      new Promise<null>((resolve) =>
+        setTimeout(() => resolve(null), TechnicianJob.LOCATION_WAIT_MS),
+      ),
+    ]);
   }
 }

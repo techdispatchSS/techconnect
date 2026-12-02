@@ -32,6 +32,14 @@ function report(overrides: Partial<Report> = {}): Report {
       averageLabourHours: 2.2,
       averageHoursToClose: 5.4,
     },
+    travel: {
+      averageTravelMinutes: 32,
+      averageOnSiteMinutes: 95,
+      averageDistanceKm: 14.2,
+      totalDistanceKm: 99.4,
+      roadDistances: 5,
+      straightLineDistances: 2,
+    },
     byPriority: [
       { priority: 'HIGH', created: 4, closed: 3, withinSla: 2, late: 1 },
       { priority: 'MEDIUM', created: 5, closed: 4, withinSla: 4, late: 0 },
@@ -48,6 +56,9 @@ function report(overrides: Partial<Report> = {}): Report {
         jobs: 4,
         jobsClosed: 3,
         averageLabourHours: 2.5,
+        travelHours: 2.1,
+        onSiteHours: 6.5,
+        distanceKm: 58.3,
       },
     ],
     daily: [
@@ -120,6 +131,19 @@ describe('Reports', () => {
     expect(jobs).toContain('2.2 h');
     expect(jobs).toContain('Average time to close');
     expect(jobs).toContain('7 · 6');
+  });
+
+  it('shows travel and time on site, and says how many distances are straight lines', async () => {
+    await setup();
+
+    expect(el.textContent).toContain('Travel and time on site');
+    expect(el.textContent).toContain('32 min');
+    expect(el.textContent).toContain('95 min');
+    expect(el.textContent).toContain('99.4 km');
+    expect(el.textContent).toContain('2 of the distances are straight lines');
+    // Per technician: totals over their jobs.
+    expect(el.textContent).toContain('58.3 km');
+    expect(el.textContent).toContain('6.5 h');
   });
 
   it('shows a dash, not 0%, for a measure with nothing behind it', async () => {

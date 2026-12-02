@@ -10,7 +10,9 @@ import { JobReportForm } from './job-report-form';
 describe('JobReportForm', () => {
   let submitReport: ReturnType<typeof vi.fn>;
 
-  function setup(): ComponentFixture<JobReportForm> {
+  const SIGNATURE = 'data:image/png;base64,iVBORw0KGgo=';
+
+  function setup(photos = { before: 2, after: 2 }): ComponentFixture<JobReportForm> {
     TestBed.configureTestingModule({
       imports: [JobReportForm],
       providers: [
@@ -20,6 +22,7 @@ describe('JobReportForm', () => {
     });
     const fixture = TestBed.createComponent(JobReportForm);
     fixture.componentRef.setInput('jobId', 'j1');
+    fixture.componentRef.setInput('photoCounts', photos);
     fixture.detectChanges();
     return fixture;
   }
@@ -38,7 +41,9 @@ describe('JobReportForm', () => {
       resolutionNotes: '  Replaced the PoE switch. ',
       rootCause: 'Failed switch.',
       labourHours: 2.5,
+      customerName: ' Thandi Mokoena ',
     });
+    fixture.componentInstance.signature.set(SIGNATURE);
   }
 
   beforeEach(() => {
@@ -88,8 +93,69 @@ describe('JobReportForm', () => {
       recommendations: null,
       labourHours: 2.5,
       parts: [{ name: 'PoE switch', quantity: 2, serialNumber: null }],
+      signOff: {
+        customerName: 'Thandi Mokoena',
+        signaturePng: SIGNATURE,
+        customerUnavailableReason: null,
+      },
     });
     expect(submitted).toHaveBeenCalledWith(job);
+  });
+
+  it('waits for the before and after photos', () => {
+    const fixture = setup({ before: 2, after: 1 });
+    fillRequired(fixture);
+
+    send(fixture);
+
+    expect(submitReport).not.toHaveBeenCalled();
+    expect(el(fixture).textContent).toContain(
+      'Add 2 photos from before the work and 2 from after it first.',
+    );
+  });
+
+  it("needs the customer's name and signature", () => {
+    const fixture = setup();
+    fillRequired(fixture);
+    fixture.componentInstance.signature.set(null);
+
+    send(fixture);
+    expect(submitReport).not.toHaveBeenCalled();
+    expect(el(fixture).textContent).toContain('Ask the customer to sign in the box.');
+
+    fixture.componentInstance.signature.set(SIGNATURE);
+    fixture.componentInstance.form.patchValue({ customerName: '  ' });
+    send(fixture);
+    expect(submitReport).not.toHaveBeenCalled();
+    expect(el(fixture).textContent).toContain('Enter the name of the customer signing.');
+    expect(el(fixture).querySelector('app-signature-pad')).not.toBeNull();
+  });
+
+  it('sends the reason instead of a signature when no customer can sign', () => {
+    submitReport.mockReturnValue(of({} as MyJob));
+    const fixture = setup();
+    fillRequired(fixture);
+    fixture.componentInstance.form.patchValue({ customerName: '', customerUnavailable: true });
+    fixture.detectChanges();
+    expect(el(fixture).querySelector('app-signature-pad')).toBeNull();
+
+    send(fixture);
+    expect(submitReport).not.toHaveBeenCalled();
+    expect(el(fixture).textContent).toContain('Say why the customer could not sign.');
+
+    fixture.componentInstance.form.patchValue({ unavailableReason: ' Site closed early ' });
+    send(fixture);
+
+    expect(submitReport).toHaveBeenCalledWith(
+      'j1',
+      expect.objectContaining({
+        signOff: {
+          customerName: null,
+          signaturePng: null,
+          customerUnavailableReason: 'Site closed early',
+        },
+      }),
+    );
   });
 
   it('holds back a part with no name until it is named or removed', () => {

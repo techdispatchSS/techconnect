@@ -16,10 +16,12 @@ import java.util.LinkedHashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +30,7 @@ import silver.solutions.techconnect.entity.Dispatch;
 import silver.solutions.techconnect.entity.DispatchResponse;
 import silver.solutions.techconnect.entity.DispatchResponseStatus;
 import silver.solutions.techconnect.entity.DispatchStatus;
+import silver.solutions.techconnect.entity.DistanceSource;
 import silver.solutions.techconnect.entity.Incident;
 import silver.solutions.techconnect.entity.IncidentPriority;
 import silver.solutions.techconnect.entity.IncidentStatus;
@@ -136,6 +139,7 @@ public class ReportService {
                 sla(closed),
                 dispatching(sent, responsesByDispatch),
                 jobsSection(opened),
+                travel(opened),
                 byPriority(created, closed),
                 byTechnician(sent, responsesByDispatch, opened),
                 daily(range, created, closed));
@@ -205,6 +209,32 @@ public class ReportService {
                 toClose.isPresent() ? round(toClose.getAsDouble()) : null);
     }
 
+    private static ReportResponse.Travel travel(List<Job> opened) {
+        OptionalDouble travel = opened.stream()
+                .filter(j -> j.getTravelMinutes() != null)
+                .mapToDouble(Job::getTravelMinutes)
+                .average();
+        OptionalDouble onSite = opened.stream()
+                .filter(j -> j.getOnSiteMinutes() != null)
+                .mapToDouble(Job::getOnSiteMinutes)
+                .average();
+        List<Job> measured = opened.stream().filter(j -> j.getTravelDistanceKm() != null).toList();
+        double total = measured.stream().mapToDouble(j -> j.getTravelDistanceKm().doubleValue()).sum();
+        return new ReportResponse.Travel(
+                travel.isPresent() ? round(travel.getAsDouble()) : null,
+                onSite.isPresent() ? round(onSite.getAsDouble()) : null,
+                measured.isEmpty() ? null : round(total / measured.size()),
+                measured.isEmpty() ? null : round(total),
+                measured.stream().filter(j -> j.getTravelDistanceSource() == DistanceSource.ROAD).count(),
+                measured.stream().filter(j -> j.getTravelDistanceSource() == DistanceSource.STRAIGHT_LINE).count());
+    }
+
+    /** Sum of a per-job figure, or null when no job has it. */
+    private static Double total(List<Job> jobs, Function<Job, Number> figure, double divisor) {
+        List<Number> values = jobs.stream().map(figure).filter(Objects::nonNull).toList();
+        return values.isEmpty() ? null : round(values.stream().mapToDouble(Number::doubleValue).sum() / divisor);
+    }
+
     private static List<ReportResponse.PriorityRow> byPriority(List<Incident> created, List<Incident> closed) {
         Map<IncidentPriority, long[]> rows = new EnumMap<>(IncidentPriority.class);
         for (IncidentPriority p : IncidentPriority.values()) {
@@ -268,7 +298,10 @@ public class ReportService {
                             count(mine, DispatchResponseStatus.NO_RESPONSE),
                             myJobs.size(),
                             myJobs.stream().filter(j -> j.getStatus() == JobStatus.CLOSED).count(),
-                            labour.isPresent() ? round(labour.getAsDouble()) : null);
+                            labour.isPresent() ? round(labour.getAsDouble()) : null,
+                            total(myJobs, Job::getTravelMinutes, 60.0),
+                            total(myJobs, Job::getOnSiteMinutes, 60.0),
+                            total(myJobs, Job::getTravelDistanceKm, 1.0));
                 })
                 .sorted(Comparator.comparingLong(ReportResponse.TechnicianRow::jobs).reversed()
                         .thenComparing(ReportResponse.TechnicianRow::name, String.CASE_INSENSITIVE_ORDER))
@@ -326,7 +359,8 @@ public class ReportService {
 
         StringBuilder csv = new StringBuilder();
         csv.append(row("Ticket", "Client", "Site", "Priority", "Status", "Logged", "SLA due", "Closed",
-                "Met SLA", "Technician", "Job status", "Labour hours"));
+                "Met SLA", "Technician", "Job status", "Labour hours", "Travel minutes",
+                "On-site minutes", "Distance km", "Distance type", "Signed off by"));
 
         rows.values().stream()
                 .sorted(Comparator.comparing(Incident::getCreatedAt))
@@ -347,11 +381,29 @@ public class ReportService {
                             job == null ? "" : names.getOrDefault(job.getTechnicianId(), ""),
                             job == null ? "" : job.getStatus().name(),
                             job == null || job.getLabourHours() == null
-                                    ? "" : job.getLabourHours().toPlainString()));
+                                    ? "" : job.getLabourHours().toPlainString(),
+                            job == null || job.getTravelMinutes() == null ? "" : job.getTravelMinutes().toString(),
+                            job == null || job.getOnSiteMinutes() == null ? "" : job.getOnSiteMinutes().toString(),
+                            job == null || job.getTravelDistanceKm() == null
+                                    ? "" : job.getTravelDistanceKm().toPlainString(),
+                            job == null || job.getTravelDistanceSource() == null
+                                    ? "" : job.getTravelDistanceSource() == DistanceSource.ROAD ? "Road" : "Straight line",
+                            job == null ? "" : signedOffBy(job)));
                 });
 
         // A byte-order mark so Excel reads the UTF-8 (names with accents) correctly.
         return ("﻿" + csv).getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** The customer who signed, or why nobody did; blank before the report is in. */
+    private static String signedOffBy(Job job) {
+        if (job.getSignOffSignedAt() == null) {
+            return "";
+        }
+        if (job.getSignOffWaivedReason() != null) {
+            return "Not signed: " + job.getSignOffWaivedReason();
+        }
+        return job.getSignOffCustomerName() == null ? "" : job.getSignOffCustomerName();
     }
 
     private static String stamp(Instant instant, ZoneId zone) {

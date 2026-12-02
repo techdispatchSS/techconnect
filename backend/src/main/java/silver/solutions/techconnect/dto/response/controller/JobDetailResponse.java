@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import silver.solutions.techconnect.entity.DistanceSource;
 import silver.solutions.techconnect.entity.JobStatus;
+import silver.solutions.techconnect.entity.PhotoPhase;
 
 /**
  * Everything the controller needs to follow a job and, once the technician has submitted it,
@@ -31,7 +33,41 @@ public record JobDetailResponse(
         /** Oldest first, so it reads as a timeline. */
         List<HistoryEntry> history,
         /** Whether the controller can close it now: the technician has submitted their report. */
-        boolean canClose) {
+        boolean canClose,
+        /** Before and after photos, oldest first. The images themselves are fetched one by one. */
+        List<Photo> photos,
+        /** Null until the report is submitted (and for a demo report, which has none). */
+        SignOff signOff,
+        Travel travel) {
+
+    /**
+     * {@code takenAfterWork} is true for a "before" photo that arrived once the work was already
+     * complete, so the controller can weigh it accordingly.
+     */
+    public record Photo(UUID id, PhotoPhase phase, Instant uploadedAt, boolean takenAfterWork) {
+    }
+
+    /**
+     * Either {@code customerName} and a signature (fetched from its own endpoint when
+     * {@code hasSignature}), or {@code waivedReason}. {@code signedAt} is the server's time.
+     */
+    public record SignOff(
+            String customerName, boolean hasSignature, String waivedReason, Instant signedAt) {
+    }
+
+    /**
+     * Travel and time on site, measured from the status changes. {@code distanceSource} says
+     * whether {@code distanceKm} is a road route or a straight line; {@code routeDriveMinutes}
+     * is the routing service's estimate, null for a straight line.
+     */
+    public record Travel(
+            Integer travelMinutes,
+            Integer onSiteMinutes,
+            int onHoldMinutes,
+            BigDecimal distanceKm,
+            DistanceSource distanceSource,
+            Integer routeDriveMinutes) {
+    }
 
     public record Part(String name, int quantity, String serialNumber) {
     }

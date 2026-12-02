@@ -145,6 +145,36 @@
               <dd>{{ job.completedAt | date: 'd MMM, HH:mm' }}</dd>
             </div>
           }
+          @if (d.travel.travelMinutes !== null) {
+            <div>
+              <dt>Travel</dt>
+              <dd>
+                {{ minutesLabel(d.travel.travelMinutes) }}
+                @if (distanceLabel(d.travel); as distance) {
+                  <span class="jd-muted"> · {{ distance }}</span>
+                }
+                @if (d.travel.routeDriveMinutes !== null) {
+                  <span class="jd-hint"
+                    >Google estimates {{ minutesLabel(d.travel.routeDriveMinutes) }} for the
+                    drive</span
+                  >
+                }
+              </dd>
+            </div>
+          }
+          @if (d.travel.onSiteMinutes !== null) {
+            <div>
+              <dt>On site</dt>
+              <dd>
+                {{ minutesLabel(d.travel.onSiteMinutes) }}
+                @if (d.travel.onHoldMinutes > 0) {
+                  <span class="jd-muted">
+                    · not counting {{ minutesLabel(d.travel.onHoldMinutes) }} on hold</span
+                  >
+                }
+              </dd>
+            </div>
+          }
         </dl>
         @if (d.description) {
           <p class="jd-text">{{ d.description }}</p>
@@ -221,6 +251,64 @@
               }
             </tbody>
           </table>
+        }
+      </section>
+    }
+
+    @if (d.signOff || d.photos.length > 0) {
+      <section class="controller-card jd-section jd-proof">
+        <h6 class="jd-title">Customer sign-off and photos</h6>
+        @if (d.signOff; as signOff) {
+          @if (signOff.waivedReason) {
+            <p class="jd-text jd-waived">
+              <strong>Not signed by the customer.</strong> {{ signOff.waivedReason }}
+              <span class="jd-muted"> · {{ signOff.signedAt | date: 'd MMM y, HH:mm' }}</span>
+            </p>
+          } @else {
+            <div class="jd-signoff">
+              <dl class="jd-facts">
+                <div>
+                  <dt>Signed by</dt>
+                  <dd>{{ signOff.customerName }}</dd>
+                </div>
+                <div>
+                  <dt>Date</dt>
+                  <dd>{{ signOff.signedAt | date: 'd MMM y, HH:mm' }}</dd>
+                </div>
+              </dl>
+              @if (signOff.hasSignature) {
+                <app-auth-image
+                  class="jd-signature"
+                  [src]="signatureUrl()"
+                  [alt]="'Signature of ' + signOff.customerName"
+                />
+              }
+            </div>
+          }
+        } @else if (d.resolutionNotes) {
+          <p class="jd-text jd-muted">This report was submitted without a customer sign-off.</p>
+        }
+        @for (group of photoGroups(); track group.label) {
+          @if (group.photos.length > 0) {
+            <h6 class="jd-sub">{{ group.label }}</h6>
+            <ul class="jd-photos">
+              @for (photo of group.photos; track photo.id) {
+                <li class="jd-photo">
+                  <app-auth-image
+                    class="jd-photo-img"
+                    [src]="photoUrl(photo.id)"
+                    [alt]="group.label + ', photo ' + ($index + 1)"
+                  />
+                  <span class="jd-photo-meta">
+                    {{ photo.uploadedAt | date: 'd MMM, HH:mm' }}
+                    @if (photo.takenAfterWork) {
+                      · sent after the work was complete
+                    }
+                  </span>
+                </li>
+              }
+            </ul>
+          }
         }
       </section>
     }

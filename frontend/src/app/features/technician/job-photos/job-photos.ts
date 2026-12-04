@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 
 import { AuthImage } from '../../../shared/auth-image/auth-image';
+import { CameraCapture, inPageCameraAvailable } from '../camera-capture/camera-capture';
 import { JobDetail, JobPhoto, JobStatus, PhotoPhase } from '../../controller/controller.models';
 import { TechnicianApiService } from '../technician-api.service';
 import { MyJob } from '../technician.models';
@@ -22,12 +23,14 @@ const BEFORE_FROM: readonly JobStatus[] = [
 
 /**
  * Before and after photos on the job card. Before photos can be taken once on site, after photos
- * once the work is complete; both stay editable until the report goes in. The phone's camera
- * opens straight away, and each photo is shrunk before it's sent.
+ * once the work is complete; both stay editable until the report goes in. The camera opens inside
+ * the page where the browser allows it, so the browser is never sent to the background (where a
+ * phone short of memory closes the tab and the photo is lost). Otherwise, or if the camera is
+ * refused, the phone's own camera app is used. Each photo is shrunk before it's sent.
  */
 @Component({
   selector: 'app-job-photos',
-  imports: [AuthImage, NgTemplateOutlet],
+  imports: [AuthImage, CameraCapture, NgTemplateOutlet],
   templateUrl: './job-photos.html',
   styleUrl: './job-photos.scss',
 })
@@ -44,6 +47,10 @@ export class JobPhotos {
   readonly max = MAX_PER_PHASE;
   readonly busy = signal<PhotoPhase | null>(null);
   readonly error = signal<string | null>(null);
+  /** The phase the in-page camera is open for. */
+  readonly cameraFor = signal<PhotoPhase | null>(null);
+  /** Use the in-page camera, until it fails once; then the phone's camera app. */
+  readonly useCamera = signal(inPageCameraAvailable());
 
   readonly status = computed(() => this.detail().job.status);
   readonly locked = computed(() => ['SUBMITTED', 'CLOSED'].includes(this.status()));
@@ -62,6 +69,27 @@ export class JobPhotos {
     return `/v1/technician/jobs/${this.jobId()}/photos/${photo.id}`;
   }
 
+  openCamera(phase: PhotoPhase): void {
+    if (this.busy()) {
+      return;
+    }
+    this.error.set(null);
+    this.cameraFor.set(phase);
+  }
+
+  photographed(phase: PhotoPhase, photo: Blob): void {
+    this.cameraFor.set(null);
+    this.send(phase, photo);
+  }
+
+  cameraFailed(): void {
+    this.cameraFor.set(null);
+    this.useCamera.set(false);
+    this.error.set(
+      "The camera couldn't open inside the app. Tap the button again to use the phone's camera.",
+    );
+  }
+
   async chosen(phase: PhotoPhase, event: Event): Promise<void> {
     const field = event.target as HTMLInputElement;
     const file = field.files?.[0];
@@ -71,7 +99,12 @@ export class JobPhotos {
     }
     this.busy.set(phase);
     this.error.set(null);
-    const photo = await this.shrinker.shrink(file);
+    this.send(phase, await this.shrinker.shrink(file));
+  }
+
+  private send(phase: PhotoPhase, photo: Blob): void {
+    this.busy.set(phase);
+    this.error.set(null);
     this.api.addPhoto(this.jobId(), phase, photo).subscribe({
       next: (job) => {
         this.busy.set(null);

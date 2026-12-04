@@ -120,6 +120,62 @@ describe('JobPhotos', () => {
     expect(el(locked).querySelector('.jp-remove')).toBeNull();
   });
 
+  describe('where the camera can open inside the page', () => {
+    beforeEach(() => {
+      // Never answers: the camera itself is CameraCapture's business.
+      Object.defineProperty(navigator, 'mediaDevices', {
+        value: { getUserMedia: () => new Promise(() => undefined) },
+        configurable: true,
+      });
+    });
+
+    afterEach(() => Reflect.deleteProperty(navigator, 'mediaDevices'));
+
+    it("opens it instead of the phone's camera app, and still offers the gallery", () => {
+      const fixture = setup(detail('ON_SITE'));
+      const inputs = el(fixture).querySelectorAll<HTMLInputElement>('input[type="file"]');
+
+      expect(inputs.length).toBe(1);
+      expect(inputs[0].hasAttribute('capture')).toBe(false);
+      expect(el(fixture).textContent).toContain('or choose a photo already on the phone');
+
+      const take = Array.from(el(fixture).querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Take a before photo'),
+      )!;
+      take.click();
+      fixture.detectChanges();
+
+      expect(el(fixture).querySelector('app-camera-capture')).not.toBeNull();
+      expect(fixture.componentInstance.cameraFor()).toBe('BEFORE');
+    });
+
+    it('sends the photo as taken (already small) and closes the camera', () => {
+      const job = { detail: detail('ON_SITE', [photo('b1', 'BEFORE')]) } as MyJob;
+      api.addPhoto.mockReturnValue(of(job));
+      const fixture = setup(detail('ON_SITE'));
+      const frame = new Blob(['frame'], { type: 'image/jpeg' });
+      fixture.componentInstance.openCamera('BEFORE');
+
+      fixture.componentInstance.photographed('BEFORE', frame);
+
+      expect(api.addPhoto).toHaveBeenCalledWith('j1', 'BEFORE', frame);
+      expect(fixture.componentInstance.cameraFor()).toBeNull();
+    });
+
+    it("falls back to the phone's camera app when the camera won't open", () => {
+      const fixture = setup(detail('ON_SITE'));
+      fixture.componentInstance.openCamera('BEFORE');
+
+      fixture.componentInstance.cameraFailed();
+      fixture.detectChanges();
+
+      const input = el(fixture).querySelector<HTMLInputElement>('input[type="file"]')!;
+      expect(input.getAttribute('capture')).toBe('environment');
+      expect(el(fixture).querySelector('app-camera-capture')).toBeNull();
+      expect(el(fixture).textContent).toContain("couldn't open inside the app");
+    });
+  });
+
   it('removes a photo before the card goes in', () => {
     const job = { detail: detail('ON_SITE') } as MyJob;
     api.removePhoto.mockReturnValue(of(job));

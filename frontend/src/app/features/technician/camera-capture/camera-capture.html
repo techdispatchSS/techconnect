@@ -1,0 +1,18 @@
+<div class="cc-overlay" role="dialog" aria-modal="true" [attr.aria-label]="label()">
+  <p class="cc-label">{{ label() }}</p>
+  <video #video class="cc-video" autoplay muted playsinline></video>
+  @if (!ready()) {
+    <p class="cc-status">Opening the camera…</p>
+  }
+  <div class="cc-actions">
+    <button type="button" class="cc-cancel" (click)="cancel()">Cancel</button>
+    <button
+      type="button"
+      class="cc-shutter"
+      [disabled]="!ready() || capturing()"
+      (click)="capture()"
+      aria-label="Take the photo"
+    ></button>
+    <span class="cc-spacer"></span>
+  </div>
+</div>

@@ -37,6 +37,41 @@
     }
   </ng-template>
 
+  <ng-template #addPhoto let-phase="phase" let-label="label">
+    @if (useCamera()) {
+      <button
+        type="button"
+        class="controller-btn controller-btn-secondary controller-btn-block"
+        [disabled]="busy() !== null"
+        (click)="openCamera(phase)"
+      >
+        {{ busy() === phase ? 'Sending…' : label }}
+      </button>
+      <label class="jp-choose">
+        <input
+          type="file"
+          accept="image/*"
+          class="jp-input"
+          [disabled]="busy() !== null"
+          (change)="chosen(phase, $event)"
+        />
+        or choose a photo already on the phone
+      </label>
+    } @else {
+      <label class="controller-btn controller-btn-secondary controller-btn-block jp-take">
+        <input
+          type="file"
+          accept="image/*"
+          capture="environment"
+          class="jp-input"
+          [disabled]="busy() !== null"
+          (change)="chosen(phase, $event)"
+        />
+        {{ busy() === phase ? 'Sending…' : label }}
+      </label>
+    }
+  </ng-template>
+
   <div class="jp-phase">
     <h4 class="jp-subtitle">
       Before the work
@@ -48,17 +83,9 @@
       *ngTemplateOutlet="photoGrid; context: { $implicit: before(), phase: 'BEFORE' }"
     />
     @if (canAddBefore() && !locked()) {
-      <label class="controller-btn controller-btn-secondary controller-btn-block jp-take">
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          class="jp-input"
-          [disabled]="busy() !== null"
-          (change)="chosen('BEFORE', $event)"
-        />
-        {{ busy() === 'BEFORE' ? 'Sending…' : 'Take a before photo' }}
-      </label>
+      <ng-container
+        *ngTemplateOutlet="addPhoto; context: { phase: 'BEFORE', label: 'Take a before photo' }"
+      />
     } @else if (status() === 'EN_ROUTE') {
       <p class="jp-hint">You can take these once you're on site.</p>
     }
@@ -76,19 +103,20 @@
         *ngTemplateOutlet="photoGrid; context: { $implicit: after(), phase: 'AFTER' }"
       />
       @if (canAddAfter() && !locked()) {
-        <label class="controller-btn controller-btn-secondary controller-btn-block jp-take">
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            class="jp-input"
-            [disabled]="busy() !== null"
-            (change)="chosen('AFTER', $event)"
-          />
-          {{ busy() === 'AFTER' ? 'Sending…' : 'Take an after photo' }}
-        </label>
+        <ng-container
+          *ngTemplateOutlet="addPhoto; context: { phase: 'AFTER', label: 'Take an after photo' }"
+        />
       }
     </div>
+  }
+
+  @if (cameraFor(); as phase) {
+    <app-camera-capture
+      [label]="phase === 'BEFORE' ? 'Before the work' : 'After the work'"
+      (taken)="photographed(phase, $event)"
+      (cancelled)="cameraFor.set(null)"
+      (unavailable)="cameraFailed()"
+    />
   }
 
   @if (error(); as message) {

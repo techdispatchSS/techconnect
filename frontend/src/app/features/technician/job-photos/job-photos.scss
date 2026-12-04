@@ -99,6 +99,16 @@
   cursor: pointer;
 }
 
+.jp-choose {
+  position: relative;
+  align-self: center;
+  padding: 4px 8px;
+  font-size: 13px;
+  color: var(--controller-color-accent-text);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .jp-input {
   position: absolute;
   inset: 0;

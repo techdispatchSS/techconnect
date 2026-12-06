@@ -20,6 +20,8 @@
   position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
+  /* Without this, a zoomed picture widens the column and pushes the panel off the screen. */
+  grid-template-columns: minmax(0, 1fr);
   width: min(1080px, 100%);
   height: min(780px, 100%);
   background: #15171a;
@@ -113,7 +115,9 @@
 
 .pv-body {
   position: relative;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 
 /* Scrolls when zoomed; margin: auto on the picture centres it without clipping either edge. */

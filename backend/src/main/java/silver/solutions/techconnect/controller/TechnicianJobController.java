@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import silver.solutions.techconnect.dto.request.controller.JobReportRequest;
 import silver.solutions.techconnect.dto.request.technician.UpdateJobStatusRequest;
+import silver.solutions.techconnect.dto.response.common.PageResponse;
 import silver.solutions.techconnect.dto.response.controller.JobDetailResponse;
 import silver.solutions.techconnect.dto.response.controller.JobSummaryResponse;
 import silver.solutions.techconnect.dto.response.technician.MyJobResponse;
@@ -48,6 +49,15 @@ public class TechnicianJobController {
     @GetMapping
     public List<JobSummaryResponse> list(@AuthenticationPrincipal AuthenticatedUser principal) {
         return jobs.forTechnician(principal.id());
+    }
+
+    /** Finished jobs (submitted or closed), newest first, a page at a time. */
+    @GetMapping("/past")
+    public PageResponse<JobSummaryResponse> past(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return jobs.pastFor(principal.id(), page, size);
     }
 
     @GetMapping("/{id}")

@@ -255,6 +255,15 @@
       </section>
     }
 
+    @if (viewing() !== null) {
+      <app-photo-viewer
+        [photos]="viewerPhotos()"
+        [index]="viewing() ?? 0"
+        (indexChange)="viewing.set($event)"
+        (closed)="viewing.set(null)"
+      />
+    }
+
     @if (d.signOff || d.photos.length > 0) {
       <section class="controller-card jd-section jd-proof">
         <h6 class="jd-title">Customer sign-off and photos</h6>
@@ -277,11 +286,18 @@
                 </div>
               </dl>
               @if (signOff.hasSignature) {
-                <app-auth-image
-                  class="jd-signature"
-                  [src]="signatureUrl()"
-                  [alt]="'Signature of ' + signOff.customerName"
-                />
+                <button
+                  type="button"
+                  class="jd-zoom jd-signature"
+                  [attr.aria-label]="'View the signature of ' + signOff.customerName + ' full size'"
+                  (click)="viewSignature()"
+                >
+                  <app-auth-image
+                    [src]="signatureUrl()"
+                    [alt]="'Signature of ' + signOff.customerName"
+                    fit="contain"
+                  />
+                </button>
               }
             </div>
           }
@@ -294,11 +310,23 @@
             <ul class="jd-photos">
               @for (photo of group.photos; track photo.id) {
                 <li class="jd-photo">
-                  <app-auth-image
-                    class="jd-photo-img"
-                    [src]="photoUrl(photo.id)"
-                    [alt]="group.label + ', photo ' + ($index + 1)"
-                  />
+                  <button
+                    type="button"
+                    class="jd-zoom jd-photo-img"
+                    [attr.aria-label]="
+                      'View ' +
+                      group.label.toLowerCase() +
+                      ', photo ' +
+                      ($index + 1) +
+                      ', full size'
+                    "
+                    (click)="viewPhoto(photo.id)"
+                  >
+                    <app-auth-image
+                      [src]="photoUrl(photo.id)"
+                      [alt]="group.label + ', photo ' + ($index + 1)"
+                    />
+                  </button>
                   <span class="jd-photo-meta">
                     {{ photo.uploadedAt | date: 'd MMM, HH:mm' }}
                     @if (photo.takenAfterWork) {

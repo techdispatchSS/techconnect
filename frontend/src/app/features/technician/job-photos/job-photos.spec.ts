@@ -65,7 +65,8 @@ describe('JobPhotos', () => {
     expect(inputs.length).toBe(1);
     expect(inputs[0].getAttribute('capture')).toBe('environment');
     expect(el(fixture).textContent).toContain('Take a before photo');
-    expect(el(fixture).textContent).toContain('0 of 2');
+    expect(el(fixture).textContent).toContain('1 needed');
+    expect(el(fixture).textContent).toContain('up to 2 of each');
     expect(el(fixture).textContent).not.toContain('After the work');
   });
 
@@ -107,15 +108,16 @@ describe('JobPhotos', () => {
     expect(el(fixture).textContent).toContain('The photo must be a JPG or PNG image.');
   });
 
-  it('stops offering a fifth photo, marks a late before photo, and locks once submitted', () => {
-    const four = [1, 2, 3, 4].map((n) => photo(`b${n}`, 'BEFORE', n === 4));
-    const full = setup(detail('COMPLETE', four));
+  it('stops offering a third photo, marks a late before photo, and locks once submitted', () => {
+    const two = [1, 2].map((n) => photo(`b${n}`, 'BEFORE', n === 2));
+    const full = setup(detail('COMPLETE', two));
     expect(el(full).textContent).not.toContain('Take a before photo');
     expect(el(full).textContent).toContain('Taken after the work');
-    expect(el(full).querySelectorAll('.jp-remove').length).toBe(4);
+    expect(el(full).textContent).toContain('2 of 2');
+    expect(el(full).querySelectorAll('.jp-remove').length).toBe(2);
 
     TestBed.resetTestingModule();
-    const locked = setup(detail('SUBMITTED', four));
+    const locked = setup(detail('SUBMITTED', two));
     expect(el(locked).querySelector('input[type="file"]')).toBeNull();
     expect(el(locked).querySelector('.jp-remove')).toBeNull();
   });

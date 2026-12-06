@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { JobStatus, JobSummary, PhotoPhase } from '../controller/controller.models';
+import { JobStatus, JobSummary, PageResponse, PhotoPhase } from '../controller/controller.models';
 import {
   Coordinates,
   DispatchAnswer,
@@ -52,6 +52,13 @@ export class TechnicianApiService {
   /** Everything in hand, then the most recent finished ones. */
   myJobs(): Observable<JobSummary[]> {
     return this.http.get<JobSummary[]>('/v1/technician/jobs');
+  }
+
+  /** Finished jobs (submitted or closed), newest first, a page at a time. */
+  pastJobs(page: number, size = 20): Observable<PageResponse<JobSummary>> {
+    return this.http.get<PageResponse<JobSummary>>('/v1/technician/jobs/past', {
+      params: { page, size },
+    });
   }
 
   myJob(jobId: string): Observable<MyJob> {

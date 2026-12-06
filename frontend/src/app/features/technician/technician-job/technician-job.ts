@@ -44,6 +44,10 @@ export class TechnicianJob implements OnInit {
   readonly priorityTone = priorityTone;
   readonly stepLabels = STEP_LABELS;
   readonly job = signal<MyJob | null>(null);
+  /** Sent in or closed: the way back is to Past jobs, where it was listed. */
+  readonly finished = computed(() =>
+    ['SUBMITTED', 'CLOSED'].includes(this.job()?.detail.job.status ?? ''),
+  );
   readonly loadFailed = signal<'missing' | 'error' | null>(null);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);

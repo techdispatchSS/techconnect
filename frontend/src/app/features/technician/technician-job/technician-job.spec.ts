@@ -31,6 +31,8 @@ function myJob(status: JobStatus, nextSteps: JobStatus[]): MyJob {
       completedAt: null,
       submittedAt: null,
       closedAt: null,
+      photoCount: 0,
+      signedOff: null,
     },
     contactName: 'Sipho',
     contactPhone: '+27 82 000 0000',

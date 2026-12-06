@@ -75,35 +75,6 @@
   color: var(--controller-color-accent-text-soft);
 }
 
-.mj-subtitle {
-  margin-top: 10px;
-  font-size: 11px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--controller-color-muted);
-}
-
-.mj-finished {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--controller-color-divider-soft);
-    font-size: 13.5px;
-  }
-}
-
-.mj-when {
-  flex: none;
-  font-size: 12px;
-  color: var(--controller-color-muted);
-}
-
 .mj-empty {
   margin: 0;
   font-size: 13.5px;

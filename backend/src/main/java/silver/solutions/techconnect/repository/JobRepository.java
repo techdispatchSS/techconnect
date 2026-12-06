@@ -19,6 +19,9 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
 
     List<Job> findByTechnicianIdOrderByCreatedAtDesc(UUID technicianId);
 
+    Page<Job> findByTechnicianIdAndStatusInOrderByCreatedAtDesc(
+            UUID technicianId, Collection<JobStatus> statuses, Pageable pageable);
+
     List<Job> findByIncidentIdOrderByCreatedAtDesc(UUID incidentId);
 
     Optional<Job> findByDispatchId(UUID dispatchId);

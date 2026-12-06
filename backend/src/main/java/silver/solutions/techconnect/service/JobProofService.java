@@ -30,9 +30,10 @@ import silver.solutions.techconnect.security.UploadInspector;
 @Service
 public class JobProofService {
 
-    /** The job card asks for two of each; a few spare allow a better angle. */
-    public static final int REQUIRED_PER_PHASE = 2;
-    public static final int MAX_PER_PHASE = 4;
+    /** The job card needs at least one photo from before the work and one from after it. */
+    public static final int REQUIRED_PER_PHASE = 1;
+    /** And takes at most two of each: enough for a second angle, not a photo shoot. */
+    public static final int MAX_PER_PHASE = 2;
 
     static final long MAX_PHOTO_BYTES = 10L * 1024 * 1024;
     static final long MAX_SIGNATURE_BYTES = 1024L * 1024;
@@ -121,14 +122,18 @@ public class JobProofService {
         storage.delete(photo.getStorageKey());
     }
 
+    private static String photoCount(int n) {
+        return n + (n == 1 ? " photo" : " photos");
+    }
+
     /** Fails unless the job has the photos the card asks for. */
     void requirePhotos(UUID jobId) {
         long before = photos.countByJobIdAndPhase(jobId, PhotoPhase.BEFORE);
         long after = photos.countByJobIdAndPhase(jobId, PhotoPhase.AFTER);
         if (before < REQUIRED_PER_PHASE || after < REQUIRED_PER_PHASE) {
-            throw ApiException.badRequest("Add " + REQUIRED_PER_PHASE + " photos from before the work and "
-                    + REQUIRED_PER_PHASE + " from after it (you have " + before + " before and "
-                    + after + " after).");
+            throw ApiException.badRequest("Add at least " + photoCount(REQUIRED_PER_PHASE)
+                    + " from before the work and " + REQUIRED_PER_PHASE + " from after it (you have "
+                    + before + " before and " + after + " after).");
         }
     }
 

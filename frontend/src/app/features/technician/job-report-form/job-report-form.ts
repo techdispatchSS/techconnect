@@ -31,7 +31,7 @@ export class JobReportForm {
   private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly jobId = input.required<string>();
-  /** How many before and after photos the job has; the card needs two of each. */
+  /** How many before and after photos the job has; the card needs at least one of each. */
   readonly photoCounts = input<{ before: number; after: number }>({ before: 0, after: 0 });
   /** The job as it stands after a successful submit. */
   readonly submitted = output<MyJob>();
@@ -46,7 +46,6 @@ export class JobReportForm {
   /** Shown once a submit has found the sign-off incomplete. */
   readonly signOffTried = signal(false);
   readonly today = new Date();
-  readonly required = REQUIRED_PER_PHASE;
   readonly photosMissing = computed(() => {
     const counts = this.photoCounts();
     return counts.before < REQUIRED_PER_PHASE || counts.after < REQUIRED_PER_PHASE;
@@ -115,9 +114,7 @@ export class JobReportForm {
       return;
     }
     if (this.photosMissing()) {
-      this.error.set(
-        `Add ${REQUIRED_PER_PHASE} photos from before the work and ${REQUIRED_PER_PHASE} from after it first.`,
-      );
+      this.error.set('Add at least one photo from before the work and one from after it first.');
       return;
     }
     const problem = this.signOffProblem();

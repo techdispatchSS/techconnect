@@ -9,9 +9,9 @@ import { TechnicianApiService } from '../technician-api.service';
 import { MyJob } from '../technician.models';
 import { PhotoShrinker } from './photo-shrinker.service';
 
-/** The job card asks for two of each; up to four allows a better angle. */
-export const REQUIRED_PER_PHASE = 2;
-export const MAX_PER_PHASE = 4;
+/** The job card needs at least one before and one after photo, and takes up to two of each. */
+export const REQUIRED_PER_PHASE = 1;
+export const MAX_PER_PHASE = 2;
 
 const BEFORE_FROM: readonly JobStatus[] = [
   'ON_SITE',
@@ -63,6 +63,13 @@ export class JobPhotos {
     () => this.status() === 'COMPLETE' && this.after().length < MAX_PER_PHASE,
   );
   /** After photos are only shown once they can be taken, or once there are some. */
+  /** What the count beside a heading says: how many are still needed, or how many of the most. */
+  countLabel(taken: number): string {
+    return taken < REQUIRED_PER_PHASE
+      ? `${REQUIRED_PER_PHASE - taken} needed`
+      : `${taken} of ${MAX_PER_PHASE}`;
+  }
+
   readonly showAfter = computed(() => this.status() === 'COMPLETE' || this.after().length > 0);
 
   photoUrl(photo: JobPhoto): string {

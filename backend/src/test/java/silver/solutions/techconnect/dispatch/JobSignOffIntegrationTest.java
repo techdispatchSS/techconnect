@@ -122,6 +122,33 @@ class JobSignOffIntegrationTest extends AbstractDispatchIntegrationTest {
     }
 
     @Test
+    void reviewRowsShowTheProofAndPastJobsListOnlyFinishedWork() throws Exception {
+        User technician = technician("prover", TechnicianStatus.AVAILABLE);
+        String token = tokenFor(technician);
+        UUID done = acceptedJob(technician);
+        workToCompleteWithPhotos(token, done);
+        submit(token, done, signed(REPORT)).andExpect(status().isOk());
+        UUID inHand = acceptedJob(technician);
+
+        mvc.perform(get("/v1/controller/jobs").param("stage", "REVIEW")
+                        .param("q", technician.getName())
+                        .header("Authorization", "Bearer " + controller))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.id == '" + done + "')].photoCount").value(4))
+                .andExpect(jsonPath("$.content[?(@.id == '" + done + "')].signedOff").value(true));
+
+        mvc.perform(get("/v1/technician/jobs/past").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(done.toString()))
+                .andExpect(jsonPath("$.content[0].status").value("SUBMITTED"));
+        mvc.perform(get("/v1/technician/jobs/{id}", inHand).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.detail.job.photoCount").value(0))
+                .andExpect(jsonPath("$.detail.job.signedOff").doesNotExist());
+    }
+
+    @Test
     void theCardCannotGoInWithoutThePhotosOrTheCustomersSignOff() throws Exception {
         User technician = technician("unsigned", TechnicianStatus.AVAILABLE);
         UUID jobId = acceptedJob(technician);
@@ -134,7 +161,7 @@ class JobSignOffIntegrationTest extends AbstractDispatchIntegrationTest {
         submit(token, jobId, signed(REPORT))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value(
-                        "Add 2 photos from before the work and 2 from after it (you have 1 before and 0 after)."));
+                        "Add at least 1 photo from before the work and 1 from after it (you have 1 before and 0 after)."));
 
         // A "before" photo sent once the work is done is kept, but marked as such.
         photo(token, jobId, "BEFORE")
@@ -190,19 +217,19 @@ class JobSignOffIntegrationTest extends AbstractDispatchIntegrationTest {
                 .andExpect(jsonPath("$.error").value("The photo must be a JPG or PNG image."));
 
         String last = null;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 2; i++) {
             last = photo(token, jobId, "BEFORE").andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
         }
         photo(token, jobId, "BEFORE")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("There are already 4 before photos. Remove one to add another."));
+                .andExpect(jsonPath("$.error").value("There are already 2 before photos. Remove one to add another."));
 
-        String photoId = JsonPath.read(last, "$.detail.photos[3].id");
+        String photoId = JsonPath.read(last, "$.detail.photos[1].id");
         mvc.perform(delete("/v1/technician/jobs/{id}/photos/{photoId}", jobId, photoId)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.detail.photos", hasSize(3)));
+                .andExpect(jsonPath("$.detail.photos", hasSize(1)));
 
         String stranger = tokenFor(technician("intruder", TechnicianStatus.AVAILABLE));
         photo(stranger, jobId, "BEFORE").andExpect(status().isNotFound());

@@ -88,6 +88,9 @@
             <th>Status</th>
             <th>Priority</th>
             <th>SLA</th>
+            @if (showProof()) {
+              <th>Proof</th>
+            }
             <th style="text-align: right">{{ stage() === 'CLOSED' ? 'Closed' : 'Time on job' }}</th>
           </tr>
         </thead>
@@ -118,6 +121,40 @@
                 }
               </td>
               <td [class.jl-overdue]="sla(job)?.overdue">{{ sla(job)?.text ?? '—' }}</td>
+              @if (showProof()) {
+                <td class="jl-proof">
+                  @if (job.photoCount > 0 || job.signedOff) {
+                    <button
+                      type="button"
+                      class="jl-proof-btn"
+                      [disabled]="viewerLoading() === job.id"
+                      [attr.aria-label]="'View the photos for ' + job.ticketRef"
+                      (click)="viewProof(job); $event.stopPropagation()"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        aria-hidden="true"
+                      >
+                        <path d="M4 8h3l2-2.5h6L17 8h3v11H4z" />
+                        <circle cx="12" cy="13" r="3.5" />
+                      </svg>
+                      {{ job.photoCount }} {{ job.photoCount === 1 ? 'photo' : 'photos' }}
+                    </button>
+                  }
+                  @if (job.signedOff === true) {
+                    <span class="jl-signed jl-signed--yes">Signed</span>
+                  } @else if (job.signedOff === false) {
+                    <span class="jl-signed jl-signed--no">Not signed</span>
+                  } @else if (job.photoCount === 0) {
+                    <span class="jl-muted">—</span>
+                  }
+                </td>
+              }
               <td style="text-align: right">{{ since(job) }}</td>
             </tr>
           }
@@ -125,6 +162,13 @@
       </table>
     }
   </div>
+
+  @if (viewer(); as photos) {
+    <app-photo-viewer [photos]="photos" [index]="0" (closed)="viewer.set(null)" />
+  }
+  @if (viewerError(); as message) {
+    <p class="jl-viewer-error" role="alert">{{ message }}</p>
+  }
 
   @if (totalPages() > 1) {
     <nav class="jl-pager" aria-label="Job pages">

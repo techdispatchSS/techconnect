@@ -276,6 +276,10 @@ export interface JobSummary {
   completedAt: string | null;
   submittedAt: string | null;
   closedAt: string | null;
+  /** Before and after photos on the job card. */
+  photoCount: number;
+  /** True: the customer signed. False: the technician said why not. Null: no sign-off yet. */
+  signedOff: boolean | null;
 }
 
 export interface JobHistoryEntry {

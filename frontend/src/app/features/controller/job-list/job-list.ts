@@ -5,11 +5,13 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged, interval, merge } from 'rxjs';
 
 import { RealtimeService } from '../../../core/realtime/realtime.service';
+import { PhotoViewer, ViewerPhoto } from '../../../shared/photo-viewer/photo-viewer';
 import { Skeleton } from '../../../shared/skeleton/skeleton';
 import { ControllerApiService } from '../controller-api.service';
 import { JOB_STATUS_LABELS, JobStage, JobSummary, PRIORITY_LABELS } from '../controller.models';
 import { JobCountsService } from '../job-counts.service';
 import { elapsedLabel, priorityTone, slaCountdown, statusTone } from '../job-format';
+import { proofPhotos } from '../proof-photos';
 
 const PAGE_SIZE = 20;
 const REFRESH_INTERVAL_MS = 20_000;
@@ -30,7 +32,7 @@ const STAGE_LABELS: Record<JobStage, string> = {
  */
 @Component({
   selector: 'app-job-list',
-  imports: [ReactiveFormsModule, Skeleton],
+  imports: [PhotoViewer, ReactiveFormsModule, Skeleton],
   templateUrl: './job-list.html',
   styleUrl: './job-list.scss',
 })
@@ -58,6 +60,14 @@ export class JobList implements OnInit {
   readonly totalPages = signal(0);
   readonly loading = signal(true);
   readonly loadFailed = signal(false);
+
+  /** Reviewed and closed jobs show their photos and sign-off; active ones have none yet. */
+  readonly showProof = computed(() => this.stage() !== 'ACTIVE');
+  /** The photos open in the viewer, or null when it's closed. */
+  readonly viewer = signal<ViewerPhoto[] | null>(null);
+  /** The job whose photos are being fetched. */
+  readonly viewerLoading = signal<string | null>(null);
+  readonly viewerError = signal<string | null>(null);
 
   readonly counts = this.countsService.counts;
   readonly tabCount = computed(() => {
@@ -106,6 +116,28 @@ export class JobList implements OnInit {
 
   open(job: JobSummary): void {
     void this.router.navigate(['/incidents/jobs', job.id]);
+  }
+
+  /** Opens a job's photos and signature full size, without leaving the list. */
+  viewProof(job: JobSummary): void {
+    if (this.viewerLoading()) {
+      return;
+    }
+    this.viewerLoading.set(job.id);
+    this.viewerError.set(null);
+    this.api.getJob(job.id).subscribe({
+      next: (detail) => {
+        this.viewerLoading.set(null);
+        const photos = proofPhotos(job.id, detail);
+        if (photos.length > 0) {
+          this.viewer.set(photos);
+        }
+      },
+      error: () => {
+        this.viewerLoading.set(null);
+        this.viewerError.set("Couldn't load the photos. Try again.");
+      },
+    });
   }
 
   tone(job: JobSummary): string {

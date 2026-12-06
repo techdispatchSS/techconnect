@@ -34,7 +34,8 @@ class S3ClientConfigIntegrationTest {
                 new TechConnectProperties.Aws(
                         LOCALSTACK.getRegion(),
                         LOCALSTACK.getEndpointOverride(LocalStackContainer.Service.S3).toString(),
-                        "techconnect-smoke-test");
+                        "techconnect-smoke-test",
+                        "");
 
         try (S3Client client = S3ClientConfig.buildS3Client(aws)) {
             client.createBucket(CreateBucketRequest.builder().bucket(aws.documentsBucket()).build());

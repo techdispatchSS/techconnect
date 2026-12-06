@@ -40,7 +40,7 @@ class S3DocumentStorageFailureTest {
         s3 = mock(S3Client.class);
         var properties = new TechConnectProperties(
                 null, null, null, null, null, null,
-                new TechConnectProperties.Aws("eu-west-1", "", "techconnect-applications"),
+                new TechConnectProperties.Aws("eu-west-1", "", "techconnect-applications", ""),
                 null, null, null);
         storage = new S3DocumentStorage(s3, properties);
     }
@@ -103,7 +103,7 @@ class S3DocumentStorageFailureTest {
     void storesUnderTheBucketNameWhenGivenItsArn() {
         var properties = new TechConnectProperties(
                 null, null, null, null, null, null,
-                new TechConnectProperties.Aws("eu-west-1", "", "arn:aws:s3:::tc-documents-techs"),
+                new TechConnectProperties.Aws("eu-west-1", "", "arn:aws:s3:::tc-documents-techs", ""),
                 null, null, null);
         var captured = ArgumentCaptor.forClass(PutObjectRequest.class);
 

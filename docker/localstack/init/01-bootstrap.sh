@@ -7,6 +7,8 @@ REGION="${AWS_DEFAULT_REGION:-us-east-1}"
 ENDPOINT="http://localhost:4566"
 
 awslocal --region "$REGION" s3 mb "s3://techconnect-local" || true
+# Job photos and signatures (AWS_JOB_EVIDENCE_BUCKET).
+awslocal --region "$REGION" s3 mb "s3://techconnect-local-job-evidence" || true
 
 awslocal --region "$REGION" sqs create-queue --queue-name techconnect-local-queue || true
 

@@ -2,6 +2,7 @@ package silver.solutions.techconnect.service.implementation;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import silver.solutions.techconnect.config.TechConnectProperties;
@@ -30,9 +31,19 @@ public class S3DocumentStorage implements DocumentStorage {
     private final S3Client s3;
     private final String bucket;
 
+    @Autowired
     public S3DocumentStorage(S3Client s3, TechConnectProperties properties) {
+        this(s3, properties.aws().documentsBucket());
+    }
+
+    /** Storage in another bucket, given by its name or ARN. */
+    public S3DocumentStorage(S3Client s3, String bucket) {
         this.s3 = s3;
-        this.bucket = bucketName(properties.aws().documentsBucket());
+        this.bucket = bucketName(bucket);
+    }
+
+    String bucket() {
+        return bucket;
     }
 
     /**

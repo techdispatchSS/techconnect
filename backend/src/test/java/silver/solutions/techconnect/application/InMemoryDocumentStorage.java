@@ -5,9 +5,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.http.HttpStatus;
 import silver.solutions.techconnect.exception.ApiException;
 import silver.solutions.techconnect.service.DocumentStorage;
+import silver.solutions.techconnect.service.JobEvidenceStorage;
 
 /** Stands in for S3 in flow tests (S3 itself is covered by S3DocumentStorageIntegrationTest). */
-public class InMemoryDocumentStorage implements DocumentStorage {
+public class InMemoryDocumentStorage implements DocumentStorage, JobEvidenceStorage {
 
     public final Map<String, byte[]> objects = new ConcurrentHashMap<>();
 

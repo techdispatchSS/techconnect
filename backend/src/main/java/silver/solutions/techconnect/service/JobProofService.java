@@ -1,8 +1,11 @@
 package silver.solutions.techconnect.service;
 
 import java.io.IOException;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.Base64;
 import java.util.EnumSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -19,8 +22,10 @@ import silver.solutions.techconnect.security.UploadInspector;
 
 /**
  * Proof of work on the job card: the technician's before and after photos, and the customer's
- * finger signature. Both live in the same private object storage as applicants' documents, under
- * random keys, and are only ever streamed through an authenticated endpoint.
+ * finger signature. They live in their own private bucket ({@link JobEvidenceStorage}), one folder
+ * per job under the month it was accepted ({@code jobs/2026/12/<job id>/before-<random>.jpg}), so
+ * the bucket can be browsed by date and lifecycle rules can work by age. They are only ever
+ * streamed through an authenticated endpoint.
  */
 @Service
 public class JobProofService {
@@ -41,11 +46,11 @@ public class JobProofService {
 
     private final JobRepository jobs;
     private final JobPhotoRepository photos;
-    private final DocumentStorage storage;
+    private final JobEvidenceStorage storage;
     private final UploadInspector inspector;
 
     public JobProofService(
-            JobRepository jobs, JobPhotoRepository photos, DocumentStorage storage, UploadInspector inspector) {
+            JobRepository jobs, JobPhotoRepository photos, JobEvidenceStorage storage, UploadInspector inspector) {
         this.jobs = jobs;
         this.photos = photos;
         this.storage = storage;
@@ -83,7 +88,7 @@ public class JobProofService {
                 inspector.inspect(file.getOriginalFilename(), file.getContentType(), bytes, MAX_PHOTO_BYTES);
         requireImage(inspected, "The photo");
 
-        String key = "jobs/" + jobId + "/photos/" + UUID.randomUUID() + "." + inspected.extension();
+        String key = evidenceKey(job, phase.name().toLowerCase(Locale.ROOT), inspected.extension());
         storage.put(key, bytes, inspected.contentType());
         try {
             JobPhoto photo = new JobPhoto();
@@ -131,7 +136,7 @@ public class JobProofService {
      * Checks and stores the customer's signature, returning its storage key. Accepts plain base64
      * or a {@code data:image/png;base64,} URL, which is what a canvas hands over.
      */
-    String storeSignature(UUID jobId, String signaturePng) {
+    String storeSignature(Job job, String signaturePng) {
         String data = signaturePng.strip();
         int comma = data.indexOf(',');
         if (data.startsWith("data:")) {
@@ -151,9 +156,20 @@ public class JobProofService {
         if (!"image/png".equals(inspected.contentType())) {
             throw ApiException.badRequest("The signature must be a PNG image.");
         }
-        String key = "jobs/" + jobId + "/signature-" + UUID.randomUUID() + ".png";
+        String key = evidenceKey(job, "signature", "png");
         storage.put(key, bytes, inspected.contentType());
         return key;
+    }
+
+    /**
+     * Where a job's photo or signature is stored: the job's own folder, under the year and month
+     * (UTC) it was accepted, so every file of a job stays together even if the work runs into the
+     * next month. The random part keeps keys unguessable and lets a photo be replaced.
+     */
+    static String evidenceKey(Job job, String kind, String extension) {
+        ZonedDateTime accepted = job.getCreatedAt().atZone(ZoneOffset.UTC);
+        return String.format(Locale.ROOT, "jobs/%04d/%02d/%s/%s-%s.%s",
+                accepted.getYear(), accepted.getMonthValue(), job.getId(), kind, UUID.randomUUID(), extension);
     }
 
     /** Undoes {@link #storeSignature} when the rest of the submission fails. */

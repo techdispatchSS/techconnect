@@ -103,14 +103,14 @@ describe('JobReportForm', () => {
   });
 
   it('waits for the before and after photos', () => {
-    const fixture = setup({ before: 2, after: 1 });
+    const fixture = setup({ before: 1, after: 0 });
     fillRequired(fixture);
 
     send(fixture);
 
     expect(submitReport).not.toHaveBeenCalled();
     expect(el(fixture).textContent).toContain(
-      'Add 2 photos from before the work and 2 from after it first.',
+      'Add at least one photo from before the work and one from after it first.',
     );
   });
 

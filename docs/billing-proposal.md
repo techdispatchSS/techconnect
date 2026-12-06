@@ -13,7 +13,7 @@ TechConnect already records most of what a bill is made from. It lacks prices an
 | Labour hours | Typed by the technician on the job report | Self-reported; can be compared with time on site |
 | Travel distance | Where the technician accepted, to the site | A road route when a Google Routes key is set, otherwise a straight line (labelled as such) |
 | Parts | Name, quantity and serial number on the job report | No prices, no stock codes |
-| Proof of work | The customer's name, finger signature and date, plus 2 before and 2 after photos | The server records the sign-off date; if the customer did not sign, the reason is stored |
+| Proof of work | The customer's name, finger signature and date, plus at least 1 (up to 2) before and after photos | The server records the sign-off date; if the customer did not sign, the reason is stored |
 | Client and site | The incident (from Freshdesk or entered by hand) | A client name only: no customer account or contract |
 | Priority and SLA | The incident | Already used for SLA reporting |
 

@@ -141,10 +141,8 @@
   </p>
   @if (photosMissing()) {
     <p class="jr-field-error">
-      Take {{ required }} before and {{ required }} after photos above first ({{
-        photoCounts().before
-      }}
-      before, {{ photoCounts().after }} after so far).
+      Take at least one before and one after photo above first ({{ photoCounts().before }} before,
+      {{ photoCounts().after }} after so far).
     </p>
   }
 

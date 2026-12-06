@@ -2,8 +2,8 @@
   <h3 id="jp-title" class="jp-title">Photos</h3>
   @if (!locked()) {
     <p class="jp-lead">
-      Take {{ required }} photos before you start and {{ required }} once the work is done. The
-      controller and the customer's sign-off rely on them.
+      Take at least one photo before you start and one once the work is done, up to
+      {{ max }} of each. The controller and the customer's sign-off rely on them.
     </p>
   }
 
@@ -75,9 +75,9 @@
   <div class="jp-phase">
     <h4 class="jp-subtitle">
       Before the work
-      <span class="jp-count" [class.jp-count--done]="before().length >= required"
-        >{{ before().length }} of {{ required }}</span
-      >
+      <span class="jp-count" [class.jp-count--done]="before().length >= required">{{
+        countLabel(before().length)
+      }}</span>
     </h4>
     <ng-container
       *ngTemplateOutlet="photoGrid; context: { $implicit: before(), phase: 'BEFORE' }"
@@ -95,9 +95,9 @@
     <div class="jp-phase">
       <h4 class="jp-subtitle">
         After the work
-        <span class="jp-count" [class.jp-count--done]="after().length >= required"
-          >{{ after().length }} of {{ required }}</span
-        >
+        <span class="jp-count" [class.jp-count--done]="after().length >= required">{{
+          countLabel(after().length)
+        }}</span>
       </h4>
       <ng-container
         *ngTemplateOutlet="photoGrid; context: { $implicit: after(), phase: 'AFTER' }"

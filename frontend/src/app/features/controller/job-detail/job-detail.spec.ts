@@ -210,7 +210,8 @@ describe('JobDetailPage', () => {
     const viewer = () => el.querySelector('app-photo-viewer')!;
     expect(viewer().textContent).toContain('After the work, photo 1 of 1');
     expect(viewer().textContent).toContain('2 of 3');
-    http.expectOne('/v1/controller/jobs/j1/photos/a1');
+    // The full-size picture and its thumbnail in the viewer's strip.
+    expect(http.match('/v1/controller/jobs/j1/photos/a1')).toHaveLength(2);
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
     fixture.detectChanges();

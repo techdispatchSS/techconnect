@@ -1,0 +1,51 @@
+<section class="pj-section" aria-labelledby="pj-title">
+  <h2 id="pj-title" class="pj-title">Past jobs</h2>
+
+  @for (job of jobs(); track job.id) {
+    <a class="controller-card pj-card" [routerLink]="['/jobs', job.id]">
+      <span class="pj-main">
+        <strong class="pj-client">{{ job.clientName }}</strong>
+        @if (job.siteAddress) {
+          <span class="pj-address">{{ job.siteAddress }}</span>
+        }
+        <span class="pj-meta">
+          {{ job.ticketRef }} · {{ finishedAt(job) | date: 'd MMM y' }}
+          @if (job.photoCount > 0) {
+            · {{ job.photoCount }} {{ job.photoCount === 1 ? 'photo' : 'photos' }}
+          }
+          @if (job.signedOff === true) {
+            · signed
+          } @else if (job.signedOff === false) {
+            · not signed
+          }
+        </span>
+      </span>
+      <span class="pj-status" [class.pj-status--review]="job.status === 'SUBMITTED'">
+        {{ job.status === 'SUBMITTED' ? 'With the controller' : labels[job.status] }}
+      </span>
+    </a>
+  } @empty {
+    @if (loaded()) {
+      <p class="pj-empty">No finished jobs yet. Jobs show here once you send the report.</p>
+    }
+  }
+
+  @if (loadFailed()) {
+    <p class="pj-empty">
+      Couldn't load your past jobs.
+      <button type="button" class="controller-btn controller-btn-ghost" (click)="load()">
+        Try again
+      </button>
+    </p>
+  } @else if (loading()) {
+    <p class="pj-empty">Loading…</p>
+  } @else if (hasMore()) {
+    <button
+      type="button"
+      class="controller-btn controller-btn-secondary controller-btn-block"
+      (click)="load()"
+    >
+      Show older jobs
+    </button>
+  }
+</section>

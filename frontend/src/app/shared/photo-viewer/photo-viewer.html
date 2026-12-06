@@ -1,0 +1,35 @@
+<div class="pv-overlay" role="dialog" aria-modal="true" aria-label="Photo viewer">
+  <button type="button" class="pv-backdrop" aria-label="Close photos" (click)="close()"></button>
+  @if (current(); as photo) {
+    <figure class="pv-figure">
+      <app-auth-image class="pv-image" [src]="photo.src" [alt]="photo.caption" fit="contain" />
+      <figcaption class="pv-caption">
+        {{ photo.caption }}
+        @if (photos().length > 1) {
+          <span class="pv-count">{{ index() + 1 }} of {{ photos().length }}</span>
+        }
+      </figcaption>
+    </figure>
+  }
+  <button type="button" class="pv-close" aria-label="Close photos" (click)="close()">×</button>
+  @if (photos().length > 1) {
+    <button
+      type="button"
+      class="pv-nav pv-nav--prev"
+      aria-label="Previous photo"
+      [disabled]="!hasPrevious()"
+      (click)="previous()"
+    >
+      ‹
+    </button>
+    <button
+      type="button"
+      class="pv-nav pv-nav--next"
+      aria-label="Next photo"
+      [disabled]="!hasNext()"
+      (click)="next()"
+    >
+      ›
+    </button>
+  }
+</div>

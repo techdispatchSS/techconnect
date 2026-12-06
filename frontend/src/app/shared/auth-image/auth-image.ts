@@ -12,7 +12,7 @@ import { Subscription } from 'rxjs';
   selector: 'app-auth-image',
   template: `
     @if (url(); as src) {
-      <img [src]="src" [alt]="alt()" [class]="imgClass()" />
+      <img [src]="src" [alt]="alt()" [class]="imgClass()" [style.object-fit]="fit()" />
     } @else if (failed()) {
       <span class="auth-image-missing">Image unavailable</span>
     } @else {
@@ -50,6 +50,8 @@ export class AuthImage {
   readonly src = input.required<string>();
   readonly alt = input('');
   readonly imgClass = input('');
+  /** `cover` fills a thumbnail; `contain` shows the whole picture, as a viewer should. */
+  readonly fit = input<'cover' | 'contain'>('cover');
 
   readonly url = signal<SafeUrl | null>(null);
   readonly failed = signal(false);

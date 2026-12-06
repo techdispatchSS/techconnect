@@ -374,7 +374,9 @@ public class JobService {
         Map<UUID, String> names = users.findAllById(peopleIds).stream()
                 .collect(Collectors.toMap(User::getId, User::getName));
 
-        Lookups lookups = new Lookups(Map.of(incident.getId(), incident), names);
+        List<JobPhoto> jobPhotos = photos.findByJobIdOrderByCreatedAtAsc(jobId);
+        Lookups lookups = new Lookups(Map.of(incident.getId(), incident), names,
+                Map.of(job.getId(), (long) jobPhotos.size()));
 
         return new JobDetailResponse(
                 summary(job, lookups),
@@ -399,7 +401,7 @@ public class JobService {
                 job.getClosedBy() == null ? null : names.get(job.getClosedBy()),
                 entries(trail, names),
                 job.getStatus() == JobStatus.SUBMITTED,
-                photos.findByJobIdOrderByCreatedAtAsc(jobId).stream().map(JobService::photo).toList(),
+                jobPhotos.stream().map(JobService::photo).toList(),
                 signOffOf(job),
                 new JobDetailResponse.Travel(
                         job.getTravelMinutes(),
@@ -445,6 +447,20 @@ public class JobService {
                 .forEach(shown::add);
         Lookups lookups = lookups(shown);
         return shown.stream().map(j -> summary(j, lookups)).toList();
+    }
+
+    /**
+     * A technician's finished jobs (submitted or closed), newest first, a page at a time: the
+     * Past jobs screen, which reaches back further than the home screen's list.
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<JobSummaryResponse> pastFor(UUID technicianId, int page, int size) {
+        Set<JobStatus> finished = EnumSet.copyOf(Stage.REVIEW.statuses());
+        finished.addAll(Stage.CLOSED.statuses());
+        Page<Job> found = jobs.findByTechnicianIdAndStatusInOrderByCreatedAtDesc(
+                technicianId, finished, PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 50)));
+        Lookups lookups = lookups(found.getContent());
+        return PageResponse.of(found, job -> summary(job, lookups));
     }
 
     /** The full job, for the technician who holds it. Anyone else's is "not found". */
@@ -610,12 +626,12 @@ public class JobService {
     }
 
     /** The incidents and people a page of jobs refers to, fetched once rather than per row. */
-    private record Lookups(Map<UUID, Incident> incidents, Map<UUID, String> names) {
+    private record Lookups(Map<UUID, Incident> incidents, Map<UUID, String> names, Map<UUID, Long> photoCounts) {
     }
 
     private Lookups lookups(Collection<Job> page) {
         if (page.isEmpty()) {
-            return new Lookups(Map.of(), Map.of());
+            return new Lookups(Map.of(), Map.of(), Map.of());
         }
         Map<UUID, Incident> byId = new HashMap<>();
         incidents.findAllById(page.stream().map(Job::getIncidentId).collect(Collectors.toSet()))
@@ -623,7 +639,10 @@ public class JobService {
         Map<UUID, String> names = users
                 .findAllById(page.stream().map(Job::getTechnicianId).collect(Collectors.toSet()))
                 .stream().collect(Collectors.toMap(User::getId, User::getName));
-        return new Lookups(byId, names);
+        Map<UUID, Long> photoCounts = new HashMap<>();
+        photos.countByJobIds(page.stream().map(Job::getId).collect(Collectors.toSet()))
+                .forEach(row -> photoCounts.put((UUID) row[0], (Long) row[1]));
+        return new Lookups(byId, names, photoCounts);
     }
 
     private JobSummaryResponse summary(Job job, Lookups lookups) {
@@ -645,7 +664,10 @@ public class JobService {
                 job.getStartedAt(),
                 job.getCompletedAt(),
                 job.getSubmittedAt(),
-                job.getClosedAt());
+                job.getClosedAt(),
+                lookups.photoCounts().getOrDefault(job.getId(), 0L).intValue(),
+                job.getSignOffSignatureKey() != null ? Boolean.TRUE
+                        : job.getSignOffWaivedReason() != null ? Boolean.FALSE : null);
     }
 
     /** A lower-case {@code like} pattern for a search box, or empty for none. */

@@ -27,6 +27,8 @@ function jobSummary(overrides: Partial<JobSummary> = {}): JobSummary {
     completedAt: null,
     submittedAt: null,
     closedAt: null,
+    photoCount: 0,
+    signedOff: null,
     ...overrides,
   };
 }
@@ -54,7 +56,7 @@ describe('MyJobs', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('lists the jobs in hand as links to each job, and the finished ones apart', () => {
+  it('lists only the jobs in hand, as links to each job: finished ones live in Past jobs', () => {
     myJobs = vi.fn(() =>
       of([
         jobSummary(),
@@ -69,7 +71,7 @@ describe('MyJobs', () => {
     expect(cards[0].getAttribute('href')).toBe('/jobs/j1');
     expect(cards[0].textContent).toContain('En route');
     expect(cards[1].textContent).toContain('On hold');
-    expect(el(fixture).querySelector('.mj-finished')?.textContent).toContain('Done Co');
+    expect(el(fixture).textContent).not.toContain('Done Co');
   });
 
   it('re-reads when told a job moved', () => {

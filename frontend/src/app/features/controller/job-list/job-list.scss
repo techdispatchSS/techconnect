@@ -119,6 +119,51 @@
   color: var(--controller-color-muted);
 }
 
+.jl-proof {
+  white-space: nowrap;
+}
+.jl-proof-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 8px;
+  padding: 3px 8px;
+  border: 1px solid var(--controller-color-divider-strong);
+  background: none;
+  color: var(--controller-color-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: zoom-in;
+
+  &:hover:not(:disabled) {
+    border-color: rgba(240, 130, 33, 0.6);
+    color: var(--controller-color-accent-text-soft);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: progress;
+  }
+}
+.jl-signed {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.jl-signed--yes {
+  color: var(--controller-color-text);
+}
+.jl-signed--no {
+  color: var(--controller-color-accent-text-soft);
+}
+.jl-muted {
+  color: var(--controller-color-muted);
+}
+.jl-viewer-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--controller-color-accent-text);
+}
+
 .jl-pager {
   display: flex;
   align-items: center;

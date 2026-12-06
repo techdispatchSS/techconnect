@@ -11,14 +11,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
-import {
-  ActivatedRoute,
-  NavigationEnd,
-  Router,
-  RouterLink,
-  RouterLinkActive,
-  RouterOutlet,
-} from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 
 import { AccountService } from '../../../core/auth/account.service';
@@ -39,15 +32,7 @@ import { JobAlertsService } from '../job-alerts/job-alerts.service';
 @Component({
   selector: 'app-technician-shell',
   encapsulation: ViewEncapsulation.None,
-  imports: [
-    RouterOutlet,
-    RouterLink,
-    RouterLinkActive,
-    MatDialogModule,
-    MatMenuModule,
-    Logo,
-    InstallButton,
-  ],
+  imports: [RouterOutlet, RouterLink, MatDialogModule, MatMenuModule, Logo, InstallButton],
   templateUrl: './technician-shell.html',
   styleUrl: '../../controller/controller-shell/controller-shell.scss',
 })
@@ -95,6 +80,14 @@ export class TechnicianShell implements OnInit {
       map((event) => event.urlAfterRedirects),
     ),
     { initialValue: this.router.url },
+  );
+
+  /**
+   * Which sidebar item is lit. A job's own screen counts as My jobs, wherever it was opened
+   * from, so the rail never goes dark.
+   */
+  readonly section = computed(() =>
+    (this.currentUrl() ?? '').startsWith('/jobs/past') ? 'past' : 'current',
   );
 
   readonly heading = computed(() => {

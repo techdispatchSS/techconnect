@@ -1,5 +1,9 @@
 <section class="tj-page" aria-labelledby="tj-title">
-  <a class="tj-back" routerLink="/jobs">← My jobs</a>
+  @if (finished()) {
+    <a class="tj-back" routerLink="/jobs/past">← Past jobs</a>
+  } @else {
+    <a class="tj-back" routerLink="/jobs">← My jobs</a>
+  }
 
   @if (job(); as current) {
     <header class="controller-card tj-head">

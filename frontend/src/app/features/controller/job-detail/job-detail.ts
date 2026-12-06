@@ -8,11 +8,13 @@ import { filter, interval, merge } from 'rxjs';
 
 import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { AuthImage } from '../../../shared/auth-image/auth-image';
+import { PhotoViewer } from '../../../shared/photo-viewer/photo-viewer';
 import { Skeleton } from '../../../shared/skeleton/skeleton';
 import { ControllerApiService } from '../controller-api.service';
 import { JOB_STATUS_LABELS, JobDetail, JobStatus, PRIORITY_LABELS } from '../controller.models';
 import { FreshdeskStatusService } from '../freshdesk-status.service';
 import { JobCountsService } from '../job-counts.service';
+import { proofPhotos } from '../proof-photos';
 import {
   distanceLabel,
   elapsedLabel,
@@ -43,7 +45,7 @@ const DEMO_STEPS: Partial<Record<JobStatus, { to: JobStatus; label: string }>> =
  */
 @Component({
   selector: 'app-job-detail',
-  imports: [AuthImage, DatePipe, ReactiveFormsModule, RouterLink, Skeleton],
+  imports: [AuthImage, DatePipe, PhotoViewer, ReactiveFormsModule, RouterLink, Skeleton],
   templateUrl: './job-detail.html',
   styleUrl: './job-detail.scss',
 })
@@ -117,6 +119,27 @@ export class JobDetailPage implements OnInit {
       { label: 'After the work', photos: photos.filter((p) => p.phase === 'AFTER') },
     ];
   });
+
+  /** Every photo and the signature, for the full-size viewer. */
+  readonly viewerPhotos = computed(() => {
+    const detail = this.detail();
+    return detail ? proofPhotos(this.jobId, detail) : [];
+  });
+  /** Which picture the viewer shows, or null when it's closed. */
+  readonly viewing = signal<number | null>(null);
+
+  /** Opens the viewer at a photo, found by its place in the before-then-after order. */
+  viewPhoto(photoId: string): void {
+    const index = (this.detail()?.photos ?? [])
+      .slice()
+      .sort((a, b) => (a.phase === b.phase ? 0 : a.phase === 'BEFORE' ? -1 : 1))
+      .findIndex((p) => p.id === photoId);
+    this.viewing.set(Math.max(0, index));
+  }
+
+  viewSignature(): void {
+    this.viewing.set(this.viewerPhotos().length - 1);
+  }
 
   photoUrl(photoId: string): string {
     return `/v1/controller/jobs/${this.jobId}/photos/${photoId}`;

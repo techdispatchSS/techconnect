@@ -20,8 +20,9 @@
     <nav class="controller-shell-nav">
       <a
         routerLink="/jobs"
-        routerLinkActive="controller-shell-nav-item--active"
         class="controller-shell-nav-item"
+        [class.controller-shell-nav-item--active]="section() === 'current'"
+        [attr.aria-current]="section() === 'current' ? 'page' : null"
         (click)="closeSidebarOnHandset()"
       >
         <span class="controller-shell-nav-item-main">
@@ -38,6 +39,29 @@
             <path d="M12 8v4.5l3 1.8" />
           </svg>
           <span>My jobs</span>
+        </span>
+      </a>
+      <a
+        routerLink="/jobs/past"
+        class="controller-shell-nav-item"
+        [class.controller-shell-nav-item--active]="section() === 'past'"
+        [attr.aria-current]="section() === 'past' ? 'page' : null"
+        (click)="closeSidebarOnHandset()"
+      >
+        <span class="controller-shell-nav-item-main">
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path d="M4 6.5h16M4 12h16M4 17.5h10" />
+            <path d="m16 16.5 1.5 1.5 3-3" />
+          </svg>
+          <span>Past jobs</span>
         </span>
       </a>
     </nav>

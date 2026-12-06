@@ -53,6 +53,17 @@ describe('TechnicianShell', () => {
     expect(el.querySelector('.controller-shell-title')?.textContent).toContain('My jobs');
   });
 
+  it('keeps past jobs in the rail, with My jobs lit on the home screen', () => {
+    const el = setup().nativeElement as HTMLElement;
+
+    const links = el.querySelectorAll('.controller-shell-nav-item');
+    expect(links).toHaveLength(2);
+    expect(links[1].getAttribute('href')).toBe('/jobs/past');
+    expect(links[1].textContent).toContain('Past jobs');
+    expect(links[0].classList).toContain('controller-shell-nav-item--active');
+    expect(links[1].classList).not.toContain('controller-shell-nav-item--active');
+  });
+
   it('signs out through the auth service, once alerts are dealt with', async () => {
     const fixture = setup();
 

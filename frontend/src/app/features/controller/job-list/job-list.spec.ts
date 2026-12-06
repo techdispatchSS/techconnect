@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
@@ -6,7 +8,7 @@ import { RealtimeEvent, RealtimeService } from '../../../core/realtime/realtime.
 
 import { ControllerApiService } from '../controller-api.service';
 import { JobCountsService } from '../job-counts.service';
-import { JobStage, JobSummary, PageResponse } from '../controller.models';
+import { JobDetail, JobStage, JobSummary, PageResponse } from '../controller.models';
 import { JobList } from './job-list';
 
 function job(overrides: Partial<JobSummary> = {}): JobSummary {
@@ -28,6 +30,8 @@ function job(overrides: Partial<JobSummary> = {}): JobSummary {
     completedAt: null,
     submittedAt: null,
     closedAt: null,
+    photoCount: 0,
+    signedOff: null,
     ...overrides,
   };
 }
@@ -41,6 +45,7 @@ describe('JobList', () => {
   let fixture: ComponentFixture<JobList>;
   let el: HTMLElement;
   let listJobs: ReturnType<typeof vi.fn>;
+  let getJob: ReturnType<typeof vi.fn>;
 
   async function setup(
     stages: JobStage[],
@@ -51,14 +56,17 @@ describe('JobList', () => {
     // The debounce reads the clock as well as the interval, so the clock is faked with it.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     listJobs = vi.fn(() => (options.fail ? throwError(() => new Error('down')) : of(page(rows))));
+    getJob = vi.fn();
 
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: RealtimeService, useValue: { on: () => pushes } },
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { data: { stages } } } },
-        { provide: ControllerApiService, useValue: { listJobs } },
+        { provide: ControllerApiService, useValue: { listJobs, getJob } },
         {
           provide: JobCountsService,
           useValue: {
@@ -99,6 +107,46 @@ describe('JobList', () => {
     });
 
     expect(listJobs).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows each reviewed job's photos and sign-off, and opens the photos full size", async () => {
+    await setup(
+      ['REVIEW', 'CLOSED'],
+      [
+        job({ status: 'SUBMITTED', photoCount: 4, signedOff: true }),
+        job({ id: 'j2', ticketRef: 'SIM-1002', status: 'SUBMITTED', signedOff: false }),
+      ],
+    );
+    const rows = el.querySelectorAll('tbody tr');
+    expect(el.querySelector('thead')?.textContent).toContain('Proof');
+    expect(rows[0].textContent).toContain('4 photos');
+    expect(rows[0].textContent).toContain('Signed');
+    expect(rows[1].textContent).toContain('Not signed');
+
+    getJob.mockReturnValue(
+      of({
+        job: job({ status: 'SUBMITTED' }),
+        photos: [
+          { id: 'p1', phase: 'BEFORE', uploadedAt: '2026-12-06T08:00:00Z', takenAfterWork: false },
+          { id: 'p2', phase: 'AFTER', uploadedAt: '2026-12-06T10:00:00Z', takenAfterWork: false },
+        ],
+        signOff: { customerName: 'Sipho', hasSignature: true, waivedReason: null, signedAt: null },
+      } as unknown as JobDetail),
+    );
+    (rows[0].querySelector('.jl-proof-btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(getJob).toHaveBeenCalledWith('j1');
+    expect(el.querySelector('app-photo-viewer')?.textContent).toContain(
+      'Before the work, photo 1 of 1',
+    );
+    expect(el.querySelector('app-photo-viewer')?.textContent).toContain('1 of 3');
+  });
+
+  it('has no proof column while jobs are still being worked', async () => {
+    await setup(['ACTIVE']);
+    expect(el.querySelector('thead')?.textContent).not.toContain('Proof');
+    expect(el.querySelector('.jl-proof-btn')).toBeNull();
   });
 
   it('has no tabs when there is only one stage to show', async () => {

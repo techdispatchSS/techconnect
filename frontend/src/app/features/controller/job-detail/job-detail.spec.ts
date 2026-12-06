@@ -43,6 +43,8 @@ function detail(status: JobStatus, overrides: Partial<JobDetail> = {}): JobDetai
       completedAt: null,
       submittedAt: reported ? at : null,
       closedAt: status === 'CLOSED' ? at : null,
+      photoCount: 0,
+      signedOff: null,
     },
     contactName: 'Pat',
     contactPhone: '011 555 0100',
@@ -201,6 +203,22 @@ describe('JobDetailPage', () => {
     http.expectOne('/v1/controller/jobs/j1/signature');
     http.expectOne('/v1/controller/jobs/j1/photos/b1');
     http.expectOne('/v1/controller/jobs/j1/photos/a1');
+
+    // Tapping the after photo opens it full size; the arrows step through all three.
+    el.querySelectorAll<HTMLButtonElement>('.jd-photo-img')[1].click();
+    fixture.detectChanges();
+    const viewer = () => el.querySelector('app-photo-viewer')!;
+    expect(viewer().textContent).toContain('After the work, photo 1 of 1');
+    expect(viewer().textContent).toContain('2 of 3');
+    http.expectOne('/v1/controller/jobs/j1/photos/a1');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    fixture.detectChanges();
+    expect(viewer().textContent).toContain('Signed by Sipho Dlamini');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(el.querySelector('app-photo-viewer')).toBeNull();
   });
 
   it('says plainly when nobody signed, and why', async () => {

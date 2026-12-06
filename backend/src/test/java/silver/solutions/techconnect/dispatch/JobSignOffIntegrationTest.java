@@ -122,6 +122,33 @@ class JobSignOffIntegrationTest extends AbstractDispatchIntegrationTest {
     }
 
     @Test
+    void reviewRowsShowTheProofAndPastJobsListOnlyFinishedWork() throws Exception {
+        User technician = technician("prover", TechnicianStatus.AVAILABLE);
+        String token = tokenFor(technician);
+        UUID done = acceptedJob(technician);
+        workToCompleteWithPhotos(token, done);
+        submit(token, done, signed(REPORT)).andExpect(status().isOk());
+        UUID inHand = acceptedJob(technician);
+
+        mvc.perform(get("/v1/controller/jobs").param("stage", "REVIEW")
+                        .param("q", technician.getName())
+                        .header("Authorization", "Bearer " + controller))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.id == '" + done + "')].photoCount").value(4))
+                .andExpect(jsonPath("$.content[?(@.id == '" + done + "')].signedOff").value(true));
+
+        mvc.perform(get("/v1/technician/jobs/past").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(done.toString()))
+                .andExpect(jsonPath("$.content[0].status").value("SUBMITTED"));
+        mvc.perform(get("/v1/technician/jobs/{id}", inHand).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.detail.job.photoCount").value(0))
+                .andExpect(jsonPath("$.detail.job.signedOff").doesNotExist());
+    }
+
+    @Test
     void theCardCannotGoInWithoutThePhotosOrTheCustomersSignOff() throws Exception {
         User technician = technician("unsigned", TechnicianStatus.AVAILABLE);
         UUID jobId = acceptedJob(technician);

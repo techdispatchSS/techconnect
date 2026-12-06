@@ -93,6 +93,13 @@ export const routes: Routes = [
         title: 'My jobs · TechConnect',
       },
       {
+        path: 'past',
+        loadComponent: () =>
+          import('./features/technician/past-jobs/past-jobs').then((m) => m.PastJobs),
+        data: { heading: 'Past jobs' },
+        title: 'Past jobs · TechConnect',
+      },
+      {
         path: ':id',
         loadComponent: () =>
           import('./features/technician/technician-job/technician-job').then(

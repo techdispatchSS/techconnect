@@ -4,87 +4,233 @@
   z-index: 1000;
   display: grid;
   place-items: center;
-  padding: 48px 56px;
+  padding: 24px;
 }
 
 .pv-backdrop {
   position: absolute;
   inset: 0;
   border: 0;
-  background: rgba(0, 0, 0, 0.88);
-  cursor: zoom-out;
+  background: rgba(0, 0, 0, 0.72);
+  cursor: default;
 }
 
-.pv-figure {
+/* A panel of fixed size, so a picture of any shape fits inside it rather than the page. */
+.pv-panel {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  pointer-events: none;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1080px, 100%);
+  height: min(780px, 100%);
+  background: #15171a;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  color: #fff;
 }
 
-.pv-image {
-  flex: 1;
-  min-height: 0;
-  pointer-events: auto;
+.pv-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .pv-caption {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  color: #fff;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
   font-size: 14px;
-  text-align: center;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pv-count {
-  color: rgba(255, 255, 255, 0.65);
+  margin-left: 10px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.6);
 }
 
-.pv-close,
-.pv-nav {
-  position: absolute;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
+.pv-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pv-zoom {
+  min-width: 46px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.pv-tool {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
   color: #fff;
-  cursor: pointer;
+  font: inherit;
+  font-size: 20px;
   line-height: 1;
+  cursor: pointer;
 
   &:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.26);
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(240, 130, 33, 0.9);
+    outline-offset: 1px;
   }
 
   &:disabled {
-    opacity: 0.3;
+    opacity: 0.35;
     cursor: default;
   }
+
+  &[aria-pressed='true'] {
+    border-color: rgba(240, 130, 33, 0.7);
+  }
+}
+
+.pv-tool--text {
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .pv-close {
-  top: 10px;
-  right: 10px;
-  width: 40px;
-  height: 40px;
-  font-size: 26px;
+  margin-left: 6px;
+  font-size: 22px;
+}
+
+.pv-body {
+  position: relative;
+  min-height: 0;
+}
+
+/* Scrolls when zoomed; margin: auto on the picture centres it without clipping either edge. */
+.pv-stage {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #0c0d0f;
+  cursor: zoom-in;
+  touch-action: none;
+  user-select: none;
+}
+
+.pv-stage--zoomed {
+  overflow: auto;
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.pv-image {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  margin: auto;
+  width: 100%;
+  height: 100%;
+}
+
+.pv-stage--zoomed .pv-image {
+  flex: none;
 }
 
 .pv-nav {
+  position: absolute;
   top: 50%;
-  width: 44px;
-  height: 44px;
-  margin-top: -22px;
-  font-size: 30px;
+  width: 40px;
+  height: 56px;
+  margin-top: -28px;
+  background: rgba(21, 23, 26, 0.85);
+  font-size: 28px;
 
   &--prev {
-    left: 6px;
+    left: 10px;
   }
 
   &--next {
-    right: 6px;
+    right: 10px;
+  }
+}
+
+.pv-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.pv-strip {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.pv-thumb {
+  flex: none;
+  width: 72px;
+  height: 52px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #fff;
+  cursor: pointer;
+  opacity: 0.6;
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  &--current {
+    border-color: rgba(240, 130, 33, 0.95);
+    opacity: 1;
+  }
+}
+
+.pv-hint {
+  margin: 0;
+  font-size: 12px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+@media (max-width: 640px) {
+  .pv-overlay {
+    padding: 0;
+  }
+
+  .pv-panel {
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .pv-stage {
+    padding: 8px;
+  }
+
+  .pv-tool--text {
+    display: none;
   }
 }

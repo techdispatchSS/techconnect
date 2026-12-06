@@ -1,35 +1,128 @@
-<div class="pv-overlay" role="dialog" aria-modal="true" aria-label="Photo viewer">
+<div class="pv-overlay" role="dialog" aria-modal="true" aria-labelledby="pv-caption">
   <button type="button" class="pv-backdrop" aria-label="Close photos" (click)="close()"></button>
-  @if (current(); as photo) {
-    <figure class="pv-figure">
-      <app-auth-image class="pv-image" [src]="photo.src" [alt]="photo.caption" fit="contain" />
-      <figcaption class="pv-caption">
-        {{ photo.caption }}
+
+  <section class="pv-panel">
+    <header class="pv-header">
+      <p class="pv-caption" id="pv-caption">
+        {{ current()?.caption }}
         @if (photos().length > 1) {
           <span class="pv-count">{{ index() + 1 }} of {{ photos().length }}</span>
         }
-      </figcaption>
-    </figure>
-  }
-  <button type="button" class="pv-close" aria-label="Close photos" (click)="close()">×</button>
-  @if (photos().length > 1) {
-    <button
-      type="button"
-      class="pv-nav pv-nav--prev"
-      aria-label="Previous photo"
-      [disabled]="!hasPrevious()"
-      (click)="previous()"
-    >
-      ‹
-    </button>
-    <button
-      type="button"
-      class="pv-nav pv-nav--next"
-      aria-label="Next photo"
-      [disabled]="!hasNext()"
-      (click)="next()"
-    >
-      ›
-    </button>
-  }
+      </p>
+
+      <div class="pv-tools" role="toolbar" aria-label="Zoom">
+        <button
+          type="button"
+          class="pv-tool"
+          aria-label="Zoom out"
+          title="Zoom out (−)"
+          [disabled]="!canZoomOut()"
+          (click)="zoomOut()"
+        >
+          −
+        </button>
+        <span class="pv-zoom" aria-live="polite">{{ zoomLabel() }}</span>
+        <button
+          type="button"
+          class="pv-tool"
+          aria-label="Zoom in"
+          title="Zoom in (+)"
+          [disabled]="!canZoomIn()"
+          (click)="zoomIn()"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          class="pv-tool pv-tool--text"
+          title="Show the whole picture (0)"
+          [attr.aria-pressed]="!zoomed()"
+          (click)="fit()"
+        >
+          Fit
+        </button>
+        <button
+          type="button"
+          class="pv-tool pv-tool--text"
+          title="Real size"
+          [disabled]="!natural()"
+          (click)="actualSize()"
+        >
+          100%
+        </button>
+      </div>
+
+      <button type="button" class="pv-tool pv-close" aria-label="Close photos" (click)="close()">
+        ×
+      </button>
+    </header>
+
+    <div class="pv-body">
+      <div
+        #stage
+        class="pv-stage"
+        [class.pv-stage--zoomed]="zoomed()"
+        (pointerdown)="onPointerDown($event)"
+        (pointermove)="onPointerMove($event)"
+        (pointerup)="onPointerUp($event)"
+        (pointercancel)="onPointerUp($event)"
+      >
+        @if (current(); as photo) {
+          <app-auth-image
+            class="pv-image"
+            [src]="photo.src"
+            [alt]="photo.caption"
+            [fit]="zoomed() ? 'contain' : 'scale-down'"
+            [style.width.px]="zoomedSize()?.width"
+            [style.height.px]="zoomedSize()?.height"
+            (loaded)="onLoaded($event)"
+          />
+        }
+      </div>
+
+      @if (photos().length > 1) {
+        <button
+          type="button"
+          class="pv-tool pv-nav pv-nav--prev"
+          aria-label="Previous photo"
+          [disabled]="!hasPrevious()"
+          (click)="previous()"
+        >
+          ‹
+        </button>
+        <button
+          type="button"
+          class="pv-tool pv-nav pv-nav--next"
+          aria-label="Next photo"
+          [disabled]="!hasNext()"
+          (click)="next()"
+        >
+          ›
+        </button>
+      }
+    </div>
+
+    <footer class="pv-footer">
+      @if (photos().length > 1) {
+        <div class="pv-strip">
+          @for (photo of photos(); track photo.src; let i = $index) {
+            <button
+              type="button"
+              class="pv-thumb"
+              [class.pv-thumb--current]="i === index()"
+              [attr.aria-current]="i === index() ? 'true' : null"
+              [attr.aria-label]="'Show ' + photo.caption"
+              (click)="show(i)"
+            >
+              <app-auth-image [src]="photo.src" alt="" />
+            </button>
+          }
+        </div>
+      }
+      <p class="pv-hint">
+        {{ zoomed() ? 'Drag to look around · click to fit' : 'Click the picture to zoom in' }}
+        · ← → to move · Esc to close
+      </p>
+    </footer>
+  </section>
 </div>

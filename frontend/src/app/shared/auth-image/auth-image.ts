@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 
@@ -12,7 +12,14 @@ import { Subscription } from 'rxjs';
   selector: 'app-auth-image',
   template: `
     @if (url(); as src) {
-      <img [src]="src" [alt]="alt()" [class]="imgClass()" [style.object-fit]="fit()" />
+      <img
+        [src]="src"
+        [alt]="alt()"
+        [class]="imgClass()"
+        [style.object-fit]="fit()"
+        draggable="false"
+        (load)="onLoad($event)"
+      />
     } @else if (failed()) {
       <span class="auth-image-missing">Image unavailable</span>
     } @else {
@@ -50,8 +57,13 @@ export class AuthImage {
   readonly src = input.required<string>();
   readonly alt = input('');
   readonly imgClass = input('');
-  /** `cover` fills a thumbnail; `contain` shows the whole picture, as a viewer should. */
-  readonly fit = input<'cover' | 'contain'>('cover');
+  /**
+   * `cover` fills a thumbnail; `contain` shows the whole picture; `scale-down` shows the whole
+   * picture but never stretches it past its real size, as a viewer should.
+   */
+  readonly fit = input<'cover' | 'contain' | 'scale-down'>('cover');
+  /** The picture's real size in pixels, once it has loaded. */
+  readonly loaded = output<{ width: number; height: number }>();
 
   readonly url = signal<SafeUrl | null>(null);
   readonly failed = signal(false);
@@ -78,6 +90,11 @@ export class AuthImage {
       },
       error: () => this.failed.set(true),
     });
+  }
+
+  onLoad(event: Event): void {
+    const img = event.target as HTMLImageElement;
+    this.loaded.emit({ width: img.naturalWidth, height: img.naturalHeight });
   }
 
   private release(): void {

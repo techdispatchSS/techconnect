@@ -56,4 +56,60 @@ describe('PhotoViewer', () => {
 
     expect(closed).toHaveBeenCalledTimes(2);
   });
+
+  it('jumps to a photo from the thumbnail strip', () => {
+    const fixture = setup();
+
+    button(fixture, 'Show After the work, photo 1 of 1').click();
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('After the work');
+    expect(text(fixture)).toContain('2 of 2');
+    expect(button(fixture, 'Show After the work, photo 1 of 1').getAttribute('aria-current')).toBe(
+      'true',
+    );
+  });
+
+  it('starts fitted, zooms in and out, and goes back to fit or real size', () => {
+    const fixture = setup();
+    const viewer = fixture.componentInstance;
+    expect(viewer.zoomed()).toBe(false);
+    expect(button(fixture, 'Zoom in').disabled).toBe(true);
+
+    viewer.onLoaded({ width: 4000, height: 3000 });
+    fixture.detectChanges();
+    expect(button(fixture, 'Zoom out').disabled).toBe(true);
+
+    button(fixture, 'Zoom in').click();
+    fixture.detectChanges();
+    expect(viewer.zoomed()).toBe(true);
+    const zoomedTo = viewer.scale();
+    expect(viewer.zoomedSize()).toEqual({ width: 4000 * zoomedTo, height: 3000 * zoomedTo });
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '+' }));
+    fixture.detectChanges();
+    expect(viewer.scale()).toBeGreaterThan(zoomedTo);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '0' }));
+    fixture.detectChanges();
+    expect(viewer.zoomed()).toBe(false);
+
+    viewer.actualSize();
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('100%');
+    expect(viewer.zoomedSize()).toEqual({ width: 4000, height: 3000 });
+  });
+
+  it('goes back to fit when moving to another photo', () => {
+    const fixture = setup();
+    const viewer = fixture.componentInstance;
+    viewer.onLoaded({ width: 4000, height: 3000 });
+    viewer.actualSize();
+
+    viewer.next();
+    fixture.detectChanges();
+
+    expect(viewer.zoomed()).toBe(false);
+    expect(viewer.natural()).toBeNull();
+  });
 });

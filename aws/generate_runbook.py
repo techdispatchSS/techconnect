@@ -67,7 +67,7 @@ meta_table = Table([
     ["Application", "TechConnect (backend: Spring Boot / Java 21, frontend: Angular)"],
     ["Live site", "https://www.tech-connect.app (CloudFront d1upytvz2jcmv0.cloudfront.net)"],
     ["GitHub repo", "techdispatchSS/techconnect"],
-    ["Last updated", "November 2026"],
+    ["Last updated", "December 2026"],
 ], colWidths=[110, 360])
 meta_table.setStyle(TableStyle([
     ("FONTSIZE", (0, 0), (-1, -1), 9.5),
@@ -361,8 +361,9 @@ steps([
     "Service name: <font face='Courier'>techconnect-backend</font>, in cluster "
     "<font face='Courier'>default</font>.",
     "Execution role: <font face='Courier'>ecsTaskExecutionRole</font>. Infrastructure role: "
-    "<font face='Courier'>ecsInfrastructureRoleForExpressServices</font>. Task role: the role that can read "
-    "and write the documents bucket (technician application uploads fail without it).",
+    "<font face='Courier'>ecsInfrastructureRoleForExpressServices</font>. Task role: "
+    "<font face='Courier'>techconnect-backend-task</font>, which can read and write both S3 buckets "
+    "(section 7a). Never leave it empty: application documents, job photos and signatures all fail without it.",
     "Networking: VPC <font face='Courier'>vpc-02070c32d4aca6821</font> (the RDS instance's VPC, never the "
     "default VPC <font face='Courier'>vpc-0c4e97394ad99f3cc</font>), the subnets of the RDS subnet group, "
     "and security group <font face='Courier'>sg-01108306be790d712</font>, which the RDS security group "
@@ -387,7 +388,8 @@ env_table = Table([
     ["SPRING_PROFILES_ACTIVE", "prod"],
     ["TECHCONNECT_APP_BASE_URL", "https://www.tech-connect.app"],
     ["AWS_REGION", "eu-west-1"],
-    ["AWS_DOCUMENTS_BUCKET", "<the documents bucket>"],
+    ["AWS_DOCUMENTS_BUCKET", "tc-documents-techs (the bucket NAME, not its ARN)"],
+    ["AWS_JOB_EVIDENCE_BUCKET", "tc-job-evidence-techs (section 7a; blank = documents bucket)"],
     ["TECHCONNECT_TRUSTED_PROXY_HOPS", "2"],
 ], colWidths=[180, 320])
 env_table.setStyle(TableStyle([
@@ -486,7 +488,8 @@ aws ecs create-express-gateway-service \\
       {"name": "SPRING_PROFILES_ACTIVE", "value": "prod"},
       {"name": "TECHCONNECT_APP_BASE_URL", "value": "https://www.tech-connect.app"},
       {"name": "AWS_REGION", "value": "eu-west-1"},
-      {"name": "AWS_DOCUMENTS_BUCKET", "value": "<documents-bucket>"},
+      {"name": "AWS_DOCUMENTS_BUCKET", "value": "tc-documents-techs"},
+      {"name": "AWS_JOB_EVIDENCE_BUCKET", "value": "tc-job-evidence-techs"},
       {"name": "TECHCONNECT_TRUSTED_PROXY_HOPS", "value": "2"}
     ],
     "secrets": [
@@ -566,6 +569,62 @@ aws s3api put-public-access-block \\
   BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true""")
 
 story.append(PageBreak())
+
+# ---------------------------------------------------------------- 7a. Job evidence bucket
+h1_("7a. S3 Bucket for Job Photos and Signatures")
+p("Technicians' before and after photos and customers' signatures are proof of work, kept for "
+  "<b>5 years</b> for billing disputes. They live in their own private bucket, apart from applicants' "
+  "documents (personal data with a much shorter life). Keys are "
+  "<font face='Courier'>jobs/&lt;year&gt;/&lt;month&gt;/&lt;job id&gt;/before-&lt;random&gt;.jpg</font>, "
+  "<font face='Courier'>after-...</font> and <font face='Courier'>signature-...png</font>, by the month "
+  "the job was accepted. Until <font face='Courier'>AWS_JOB_EVIDENCE_BUCKET</font> is set, the backend "
+  "puts them in the documents bucket.")
+h2_("Console steps")
+steps([
+    "S3 &#8594; Create bucket. Name <font face='Courier'>tc-job-evidence-techs</font>, region eu-west-1.",
+    "Object Ownership: ACLs disabled. <b>Block all public access: on.</b> Versioning: off (a technician "
+    "removing a photo before submitting should really remove it). Default encryption: SSE-S3.",
+    "Management &#8594; Create lifecycle rule <font face='Courier'>job-evidence-5-years</font>, applying "
+    "to all objects: transition current versions to <b>Glacier Instant Retrieval</b> after 180 days "
+    "(still opens instantly in the app, about a fifth of the price), and <b>expire</b> current versions "
+    "after 1825 days.",
+    "IAM &#8594; Roles &#8594; the backend's <b>task role</b>, <font face='Courier'>techconnect-backend-task</font> "
+    "(trusted entity: Elastic Container Service Task; create it if missing) &#8594; add the inline policy "
+    "below. <b>S3 permissions on ecsTaskExecutionRole do not count:</b> that role only pulls the image and "
+    "reads secrets. With no task role the backend has no AWS credentials and every upload fails.",
+    "ECS &#8594; the <font face='Courier'>techconnect-backend</font> service &#8594; add the environment "
+    "variable <font face='Courier'>AWS_JOB_EVIDENCE_BUCKET=tc-job-evidence-techs</font> (the bucket's "
+    "<b>name</b>; an ARN also works) and redeploy. The backend logs "
+    "<font face='Courier'>Job photos and signatures go to bucket tc-job-evidence-techs</font> on start.",
+])
+h2_("Task role policy (inline, techconnect-s3): both buckets")
+code("""{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+    "Resource": [
+      "arn:aws:s3:::tc-documents-techs/*",
+      "arn:aws:s3:::tc-job-evidence-techs/*"
+    ]
+  }]
+}""")
+h2_("CLI alternative")
+code("""aws s3api create-bucket --bucket tc-job-evidence-techs --region eu-west-1 \
+  --create-bucket-configuration LocationConstraint=eu-west-1
+aws s3api put-public-access-block --bucket tc-job-evidence-techs \
+  --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-lifecycle-configuration --bucket tc-job-evidence-techs --lifecycle-configuration '{
+  "Rules": [{
+    "ID": "job-evidence-5-years", "Status": "Enabled", "Filter": {},
+    "Transitions": [{"Days": 180, "StorageClass": "GLACIER_IR"}],
+    "Expiration": {"Days": 1825}
+  }]
+}'
+aws iam put-role-policy --role-name <task-role-name> --policy-name techconnect-s3 \
+  --policy-document file://techconnect-s3-policy.json""")
+note_("Expiry counts from each file's upload, so a job's files go about five years after the job. "
+      "The job record stays; its photos then show as unavailable.")
 
 # ============================================================== 8. CloudFront
 h1_("8. CloudFront Distribution")

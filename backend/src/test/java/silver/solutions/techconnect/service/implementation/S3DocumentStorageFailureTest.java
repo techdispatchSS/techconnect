@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import silver.solutions.techconnect.config.TechConnectProperties;
 import silver.solutions.techconnect.exception.ApiException;
@@ -38,7 +40,7 @@ class S3DocumentStorageFailureTest {
         s3 = mock(S3Client.class);
         var properties = new TechConnectProperties(
                 null, null, null, null, null, null,
-                new TechConnectProperties.Aws("eu-west-1", "", "techconnect-applications"),
+                new TechConnectProperties.Aws("eu-west-1", "", "techconnect-applications", ""),
                 null, null, null);
         storage = new S3DocumentStorage(s3, properties);
     }
@@ -86,5 +88,28 @@ class S3DocumentStorageFailureTest {
         when(s3.deleteObject(any(DeleteObjectRequest.class))).thenThrow(noCredentials());
 
         assertThatCode(() -> storage.delete("applications/a")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void bucketArnIsReadAsTheBucketName() {
+        assertThat(S3DocumentStorage.bucketName("arn:aws:s3:::tc-documents-techs"))
+                .isEqualTo("tc-documents-techs");
+        assertThat(S3DocumentStorage.bucketName(" arn:aws:s3:::tc-documents-techs/* "))
+                .isEqualTo("tc-documents-techs");
+        assertThat(S3DocumentStorage.bucketName("tc-documents-techs")).isEqualTo("tc-documents-techs");
+    }
+
+    @Test
+    void storesUnderTheBucketNameWhenGivenItsArn() {
+        var properties = new TechConnectProperties(
+                null, null, null, null, null, null,
+                new TechConnectProperties.Aws("eu-west-1", "", "arn:aws:s3:::tc-documents-techs", ""),
+                null, null, null);
+        var captured = ArgumentCaptor.forClass(PutObjectRequest.class);
+
+        new S3DocumentStorage(s3, properties).put("jobs/j/photos/p.jpg", new byte[] {1}, "image/jpeg");
+
+        verify(s3).putObject(captured.capture(), any(RequestBody.class));
+        assertThat(captured.getValue().bucket()).isEqualTo("tc-documents-techs");
     }
 }

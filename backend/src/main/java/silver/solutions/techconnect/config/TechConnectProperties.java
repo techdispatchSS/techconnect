@@ -75,6 +75,10 @@ public record TechConnectProperties(
      * Phase 2 (photo/document storage, PRD §7) AWS wiring. {@code endpointOverride} is blank in
      * every real environment — the SDK then talks to actual AWS — and is set to LocalStack's
      * {@code http://localhost:4566} only in local/dev config.
+     *
+     * <p>{@code documentsBucket} holds applicants' documents (personal data, kept only as long as
+     * needed). {@code jobEvidenceBucket} holds job photos and customer signatures (proof of work,
+     * kept for years); blank means they share the documents bucket.
      */
-    public record Aws(String region, String endpointOverride, String documentsBucket) {}
+    public record Aws(String region, String endpointOverride, String documentsBucket, String jobEvidenceBucket) {}
 }

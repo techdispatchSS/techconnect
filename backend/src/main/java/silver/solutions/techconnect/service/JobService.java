@@ -519,7 +519,7 @@ public class JobService {
             if (signature == null) {
                 throw ApiException.badRequest("The customer needs to sign the job card.");
             }
-            key = proof.storeSignature(job.getId(), signature);
+            key = proof.storeSignature(job, signature);
             job.setSignOffCustomerName(name);
             job.setSignOffSignatureKey(key);
         }

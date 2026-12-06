@@ -2,6 +2,7 @@ package silver.solutions.techconnect.service.implementation;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import silver.solutions.techconnect.config.TechConnectProperties;
@@ -30,9 +31,37 @@ public class S3DocumentStorage implements DocumentStorage {
     private final S3Client s3;
     private final String bucket;
 
+    @Autowired
     public S3DocumentStorage(S3Client s3, TechConnectProperties properties) {
+        this(s3, properties.aws().documentsBucket());
+    }
+
+    /** Storage in another bucket, given by its name or ARN. */
+    public S3DocumentStorage(S3Client s3, String bucket) {
         this.s3 = s3;
-        this.bucket = properties.aws().documentsBucket();
+        this.bucket = bucketName(bucket);
+    }
+
+    String bucket() {
+        return bucket;
+    }
+
+    /**
+     * The bucket's name, from either its name or its ARN. The AWS console offers the ARN
+     * ({@code arn:aws:s3:::my-bucket}) as readily as the name, but the SDK only takes the name:
+     * given the ARN, every upload failed with "Invalid ARN: Unrecognized format".
+     */
+    static String bucketName(String configured) {
+        if (configured == null) {
+            return null;
+        }
+        String bucket = configured.strip();
+        int arn = bucket.lastIndexOf(":::");
+        if (bucket.startsWith("arn:") && arn >= 0) {
+            bucket = bucket.substring(arn + 3);
+        }
+        int slash = bucket.indexOf('/');
+        return slash >= 0 ? bucket.substring(0, slash) : bucket;
     }
 
     @Override

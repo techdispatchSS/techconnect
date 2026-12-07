@@ -380,18 +380,16 @@ describe('TechnicianJob', () => {
 
   it("lists the ticket's files only when asked", () => {
     const job = myJob('EN_ROUTE', ['ON_SITE']);
-    api.ticketFiles = vi
-      .fn()
-      .mockReturnValue(
-        of([
-          {
-            name: 'floor-plan.pdf',
-            contentType: 'application/pdf',
-            size: 2048,
-            url: 'https://x/f',
-          },
-        ]),
-      );
+    api.ticketFiles = vi.fn().mockReturnValue(
+      of([
+        {
+          name: 'floor-plan.pdf',
+          contentType: 'application/pdf',
+          size: 2048,
+          url: 'https://x/f',
+        },
+      ]),
+    );
     const fixture = setup(of({ ...job, site: { ...job.site, hasTicketFiles: true } }));
     expect(api.ticketFiles).not.toHaveBeenCalled();
 

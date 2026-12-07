@@ -132,6 +132,7 @@ values_table = Table([
     ["ECS Application URL", "<changes on every recreate: https://<random>.ecs.eu-west-1.on.aws>"],
     ["ECR repository", "techdispatch-backend"],
     ["SSM parameter path", "/techdispatch/prod/*"],
+    ["Firebase project", "techconnect-b4468 (job alerts on technicians' devices)"],
     ["GitHub deploy role", "techdispatch-gha-deploy"],
     ["GitHub repository", "techdispatchSS/techconnect"],
 ], colWidths=[130, 370])
@@ -200,19 +201,20 @@ story.append(PageBreak())
 
 # ============================================================== 2. SSM
 h1_("2. SSM Parameter Store — Secrets")
-p("Four SecureString parameters the ECS task pulls in at container start, instead of baking secrets into the "
+p("Five SecureString parameters the ECS task pulls in at container start, instead of baking secrets into the "
   "task definition or the Docker image.")
 
 h2_("Console steps")
 steps([
-    "Systems Manager console &rarr; <b>Parameter Store</b> &rarr; <b>Create parameter</b>, four times, one per secret below.",
+    "Systems Manager console &rarr; <b>Parameter Store</b> &rarr; <b>Create parameter</b>, once per secret below.",
     "For each: Tier <b>Standard</b>, Type <b>SecureString</b>, KMS key <b>alias/aws/ssm</b> (the default AWS-managed key "
     "is fine &mdash; no need for a customer-managed key).",
 ])
 code("""/techdispatch/prod/db-password     -> the RDS master password from section 1
 /techdispatch/prod/jwt-secret       -> openssl rand -base64 48   (generate fresh, never reuse a local dev value)
 /techdispatch/prod/mail-username    -> your SES SMTP username
-/techdispatch/prod/mail-password    -> your SES SMTP password""")
+/techdispatch/prod/mail-password    -> your SES SMTP password
+/techdispatch/prod/firebase-key       -> the Firebase service account key file, whole (JSON)""")
 note_(
     "These keep the pre-rename <font face='Courier'>/techdispatch/prod/*</font> path because that's what "
     "already exists and what the IAM policy in the next section is scoped to. There's no functional reason "
@@ -230,7 +232,18 @@ aws ssm put-parameter --name "/techdispatch/prod/mail-username" --type SecureStr
   --value "<ses-smtp-username>" --region eu-west-1
 
 aws ssm put-parameter --name "/techdispatch/prod/mail-password" --type SecureString \\
-  --value "<ses-smtp-password>" --region eu-west-1""")
+  --value "<ses-smtp-password>" --region eu-west-1
+
+# Firebase: Console > Project settings > Service accounts > Generate new private key.
+# file:// reads the downloaded key as is; no need to flatten it to one line.
+aws ssm put-parameter --name "/techdispatch/prod/firebase-key" --type SecureString \\
+  --value file://techconnect-b4468-firebase-adminsdk.json --region eu-west-1""")
+note_(
+    "<b>Firebase service account key:</b> the only Firebase value that is a secret (it can send "
+    "notifications as the project). Store it in SSM straight from the downloaded file, then delete the file. "
+    "To replace it: generate a new key, run the same command with <font face='Courier'>--overwrite</font>, "
+    "redeploy the service, then delete the old key under Firebase &rarr; Service accounts."
+)
 
 story.append(PageBreak())
 
@@ -246,7 +259,7 @@ steps([
     "Name it <font face='Courier'>ecsTaskExecutionRole</font>. Attach managed policy "
     "<font face='Courier'>AmazonECSTaskExecutionRolePolicy</font>.",
     "On the same role, add an inline policy named <font face='Courier'>techdispatch-ssm-read</font> "
-    "(JSON below) so it can read the four parameters from section 2.",
+    "(JSON below) so it can read the parameters from section 2.",
     "Add a second inline policy for KMS &mdash; SecureString parameters need <font face='Courier'>kms:Decrypt</font> "
     "in addition to <font face='Courier'>ssm:GetParameters</font>, or the task will fail with "
     "AccessDenied on startup even though the SSM permission looks correct.",
@@ -391,6 +404,11 @@ env_table = Table([
     ["AWS_DOCUMENTS_BUCKET", "tc-documents-techs (the bucket NAME, not its ARN)"],
     ["AWS_JOB_EVIDENCE_BUCKET", "tc-job-evidence-techs (section 7a; blank = documents bucket)"],
     ["TECHCONNECT_TRUSTED_PROXY_HOPS", "2"],
+    ["FIREBASE_PROJECT_ID", "techconnect-b4468"],
+    ["FIREBASE_WEB_API_KEY", "firebaseConfig.apiKey (Project settings > General > web app)"],
+    ["FIREBASE_MESSAGING_SENDER_ID", "firebaseConfig.messagingSenderId"],
+    ["FIREBASE_WEB_APP_ID", "firebaseConfig.appId"],
+    ["FIREBASE_VAPID_KEY", "Cloud Messaging > Web Push certificates > key pair"],
 ], colWidths=[180, 320])
 env_table.setStyle(TableStyle([
     ("FONTSIZE", (0, 0), (-1, -1), 8.3),
@@ -410,9 +428,10 @@ secrets_table = Table([
     ["TECHCONNECT_JWT_SECRET", "arn:aws:ssm:eu-west-1:440427555121:parameter/techdispatch/prod/jwt-secret"],
     ["MAIL_USERNAME", "arn:aws:ssm:eu-west-1:440427555121:parameter/techdispatch/prod/mail-username"],
     ["MAIL_PASSWORD", "arn:aws:ssm:eu-west-1:440427555121:parameter/techdispatch/prod/mail-password"],
-], colWidths=[130, 370])
+    ["FIREBASE_SERVICE_ACCOUNT_JSON", "arn:aws:ssm:eu-west-1:440427555121:parameter/techdispatch/prod/firebase-key"],
+], colWidths=[140, 360])
 secrets_table.setStyle(TableStyle([
-    ("FONTSIZE", (0, 0), (-1, -1), 7.4),
+    ("FONTSIZE", (0, 0), (-1, -1), 7),
     ("FONTNAME", (0, 0), (-1, -1), "Courier"),
     ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
     ("TOPPADDING", (0, 0), (-1, -1), 5),
@@ -432,6 +451,13 @@ note_(
     "<b>TECHCONNECT_TRUSTED_PROXY_HOPS=2</b> is for CloudFront in front of the load balancer. Left at the "
     "default of 1, every visitor behind the same CloudFront location shares one rate-limit counter on the "
     "public application form."
+)
+note_(
+    "<b>Firebase (job alerts on technicians' devices):</b> the five plain FIREBASE_* values are public by "
+    "design: they identify the project to browsers and grant nothing. The service account key is the "
+    "secret, from SSM. Alerts stay off until the project id and the key are both set, and the app only "
+    "offers technicians the option to turn alerts on once the four web values are set too. In Firebase, "
+    "<b>Cloud Messaging API (V1)</b> must show as enabled."
 )
 p("<b>Optional settings</b>, only when the feature is being switched on:")
 optional_table = Table([
@@ -490,13 +516,19 @@ aws ecs create-express-gateway-service \\
       {"name": "AWS_REGION", "value": "eu-west-1"},
       {"name": "AWS_DOCUMENTS_BUCKET", "value": "tc-documents-techs"},
       {"name": "AWS_JOB_EVIDENCE_BUCKET", "value": "tc-job-evidence-techs"},
-      {"name": "TECHCONNECT_TRUSTED_PROXY_HOPS", "value": "2"}
+      {"name": "TECHCONNECT_TRUSTED_PROXY_HOPS", "value": "2"},
+      {"name": "FIREBASE_PROJECT_ID", "value": "techconnect-b4468"},
+      {"name": "FIREBASE_WEB_API_KEY", "value": "<firebaseConfig.apiKey>"},
+      {"name": "FIREBASE_MESSAGING_SENDER_ID", "value": "<firebaseConfig.messagingSenderId>"},
+      {"name": "FIREBASE_WEB_APP_ID", "value": "<firebaseConfig.appId>"},
+      {"name": "FIREBASE_VAPID_KEY", "value": "<web-push-public-key>"}
     ],
     "secrets": [
       {"name": "POSTGRES_PASSWORD", "valueFrom": "arn:aws:ssm:eu-west-1:440427555121:parameter/techdispatch/prod/db-password"},
       {"name": "TECHCONNECT_JWT_SECRET", "valueFrom": "arn:aws:ssm:eu-west-1:440427555121:parameter/techdispatch/prod/jwt-secret"},
       {"name": "MAIL_USERNAME", "valueFrom": "arn:aws:ssm:eu-west-1:440427555121:parameter/techdispatch/prod/mail-username"},
-      {"name": "MAIL_PASSWORD", "valueFrom": "arn:aws:ssm:eu-west-1:440427555121:parameter/techdispatch/prod/mail-password"}
+      {"name": "MAIL_PASSWORD", "valueFrom": "arn:aws:ssm:eu-west-1:440427555121:parameter/techdispatch/prod/mail-password"},
+      {"name": "FIREBASE_SERVICE_ACCOUNT_JSON", "valueFrom": "arn:aws:ssm:eu-west-1:440427555121:parameter/techdispatch/prod/firebase-key"}
     ]
   }' \\
   --task-role-arn <documents-bucket-task-role-arn> \\
@@ -875,7 +907,8 @@ aws rds describe-db-instances --db-instance-identifier techconnect-prod \\
 aws ecr describe-images --repository-name techdispatch-backend \\
   --image-ids imageTag=latest --query "imageDetails[0].imagePushedAt"
 aws ssm get-parameters --names /techdispatch/prod/db-password /techdispatch/prod/jwt-secret \\
-  /techdispatch/prod/mail-username /techdispatch/prod/mail-password --query "InvalidParameters"
+  /techdispatch/prod/mail-username /techdispatch/prod/mail-password \\
+  /techdispatch/prod/firebase-key --query "InvalidParameters"
 aws iam get-role --role-name ecsTaskExecutionRole --query "Role.Arn"
 aws iam get-role --role-name ecsInfrastructureRoleForExpressServices --query "Role.Arn"
 aws ecs describe-clusters --clusters default --query "clusters[0].status"   # "ACTIVE", or recreate below""")

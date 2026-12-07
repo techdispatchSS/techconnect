@@ -1,2 +1,9 @@
 # Test fixture: a made-up password constant in a spec, flagged by generic-api-key. Not a secret.
 f2dbb29b9a5e88e7b21740ec8b3a521b319194b9:frontend/src/app/features/auth/set-password/set-password.spec.ts:generic-api-key:10
+
+# Firebase web config committed before the AWS runbook was taken out of the repo. These are the
+# browser-side Firebase values (public by design, sent to every visitor's browser), not secrets;
+# the commit stays in history, so its findings are allowlisted here.
+f5d07e93c19ae92f7dd2e36487914e48c4b06344:aws/generate_runbook.py:gcp-api-key:408
+f5d07e93c19ae92f7dd2e36487914e48c4b06344:aws/generate_runbook.py:generic-api-key:411
+f5d07e93c19ae92f7dd2e36487914e48c4b06344:aws/generate_runbook.py:gcp-api-key:522

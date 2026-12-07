@@ -29,3 +29,9 @@ yarn-error.log*
 
 # Real Freshdesk payloads (customer data)
 /scripts/freshdesk/captures/
+
+# The AWS runbook (and the script that builds it) holds real account and Firebase values:
+# kept on the machine, never pushed.
+aws/generate_runbook.py
+aws/techconnect-aws-runbook.pdf
+aws/*runbook*

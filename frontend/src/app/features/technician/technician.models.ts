@@ -86,4 +86,49 @@ export interface PushConfig {
 export interface MyJob {
   readonly detail: JobDetail;
   readonly nextSteps: readonly JobStatus[];
+  /** Who to call about it (#86). Empty once it is submitted or closed. */
+  readonly contacts: readonly JobContact[];
+  /** What is known about the site (#87). */
+  readonly site: JobSite;
+}
+
+export type JobContactRole = 'SITE' | 'CONTROLLER' | 'CONTROL_ROOM';
+
+/** `whatsapp` is the number in full international form, digits only, or null. */
+export interface JobContact {
+  readonly role: JobContactRole;
+  readonly name: string | null;
+  readonly phone: string;
+  readonly whatsapp: string | null;
+}
+
+export interface JobSite {
+  readonly accessNotes: string | null;
+  readonly infrastructureType: string | null;
+  readonly inventoryNotes: string | null;
+  readonly additionalNotes: string | null;
+  /** The site contact the controller named on the dispatch, as they wrote it. */
+  readonly dispatchSiteContact: string | null;
+  /** The job came from a Freshdesk ticket whose files can be listed. */
+  readonly hasTicketFiles: boolean;
+  /** The latest finished visits to the same address, newest first. */
+  readonly previousVisits: readonly PreviousVisit[];
+}
+
+export interface PreviousVisit {
+  readonly visitedAt: string;
+  readonly technicianName: string;
+  readonly byYou: boolean;
+  readonly status: JobStatus;
+  readonly resolutionNotes: string | null;
+  readonly rootCause: string | null;
+  readonly recommendations: string | null;
+}
+
+/** `GET /api/v1/technician/jobs/{id}/ticket-files` — Freshdesk's links expire; fetch, then open. */
+export interface TicketFile {
+  readonly name: string | null;
+  readonly contentType: string | null;
+  readonly size: number;
+  readonly url: string;
 }

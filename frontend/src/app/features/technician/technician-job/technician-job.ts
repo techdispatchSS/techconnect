@@ -11,10 +11,11 @@ import { priorityTone } from '../../controller/job-format';
 import { AuthImage } from '../../../shared/auth-image/auth-image';
 import { DeviceLocationService } from '../device-location.service';
 import { JobPhotos } from '../job-photos/job-photos';
+import { JobSyncService } from '../offline/job-sync.service';
 import { JobReportForm } from '../job-report-form/job-report-form';
 import { CONFIRM_STEPS, STEP_LABELS, directionsUrl, orderSteps } from '../job-steps';
 import { TechnicianApiService } from '../technician-api.service';
-import { Coordinates, MyJob } from '../technician.models';
+import { Coordinates, JobContactRole, MyJob, TicketFile } from '../technician.models';
 
 /**
  * One of the technician's jobs (FR-06): who to see and where, and the next step to tap. The
@@ -33,6 +34,7 @@ export class TechnicianJob implements OnInit {
   private readonly realtime = inject(RealtimeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly location = inject(DeviceLocationService);
+  readonly sync = inject(JobSyncService);
 
   /** How long arriving waits for the phone's position before going without it. */
   static readonly LOCATION_WAIT_MS = 5_000;
@@ -54,6 +56,33 @@ export class TechnicianJob implements OnInit {
   /** A step waiting on the extra input it needs: a reason, or a second tap. */
   readonly pending = signal<JobStatus | null>(null);
   readonly reason = signal('');
+  /** Saved on this phone and not sent yet. */
+  readonly waiting = computed(() => this.sync.pendingFor(this.id()));
+  /** Why something saved offline was turned down when it was sent. */
+  readonly problem = computed(() => this.sync.problems()[this.id()] ?? null);
+
+  readonly contactLabels: Record<JobContactRole, string> = {
+    SITE: 'Site contact',
+    CONTROLLER: 'Controller',
+    CONTROL_ROOM: 'Control room',
+  };
+  readonly site = computed(() => this.job()?.site ?? null);
+  /** Anything the controller has written down about the site. */
+  readonly hasSiteNotes = computed(() => {
+    const site = this.site();
+    return (
+      !!site &&
+      !!(
+        site.accessNotes ||
+        site.dispatchSiteContact ||
+        site.infrastructureType ||
+        site.inventoryNotes ||
+        site.additionalNotes
+      )
+    );
+  });
+  readonly files = signal<TicketFile[] | null>(null);
+  readonly filesState = signal<'idle' | 'loading' | 'error'>('idle');
 
   readonly steps = computed(() => orderSteps(this.job()?.nextSteps ?? []));
   readonly directions = computed(() => {
@@ -93,17 +122,68 @@ export class TechnicianJob implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => this.load());
+    // Saved steps and photos have reached the server: show it as the server now has it.
+    this.sync.sent
+      .pipe(
+        filter((jobId) => jobId === this.id()),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.load());
   }
 
   load(): void {
     this.loadFailed.set(null);
     this.api.myJob(this.id()).subscribe({
-      next: (job) => this.job.set(job),
+      next: (job) => this.show(job),
       error: (error: unknown) =>
         this.loadFailed.set(
           error instanceof HttpErrorResponse && error.status === 404 ? 'missing' : 'error',
         ),
     });
+  }
+
+  /** A job straight from the server, with whatever is still saved on the phone on top. */
+  show(job: MyJob): void {
+    this.job.set(this.sync.view(job));
+  }
+
+  sendNow(): void {
+    void this.sync.flush();
+  }
+
+  dismissProblem(): void {
+    this.sync.dismissProblem(this.id());
+  }
+
+  callHref(phone: string): string {
+    return `tel:${phone.replace(/[^0-9+]/g, '')}`;
+  }
+
+  smsHref(phone: string): string {
+    return `sms:${phone.replace(/[^0-9+]/g, '')}`;
+  }
+
+  whatsappHref(international: string): string {
+    return `https://wa.me/${international}`;
+  }
+
+  /** Freshdesk's links expire, so they are fetched when asked for rather than with the job. */
+  loadFiles(): void {
+    this.filesState.set('loading');
+    this.api.ticketFiles(this.id()).subscribe({
+      next: (files) => {
+        this.files.set(files);
+        this.filesState.set('idle');
+      },
+      error: () => this.filesState.set('error'),
+    });
+  }
+
+  fileSize(bytes: number): string {
+    if (bytes >= 1_048_576) {
+      return `${(bytes / 1_048_576).toFixed(1)} MB`;
+    }
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   }
 
   tap(step: JobStatus): void {
@@ -147,17 +227,13 @@ export class TechnicianJob implements OnInit {
   }
 
   private post(step: JobStatus, reason?: string, at?: Coordinates | null): void {
-    const call =
-      at === undefined
-        ? this.api.updateJobStatus(this.id(), step, reason)
-        : this.api.updateJobStatus(this.id(), step, reason, at);
-    call.subscribe({
-      next: (job) => {
+    this.sync.step(this.id(), step, reason ?? null, at ?? null).then(
+      ({ job }) => {
         this.saving.set(false);
         this.pending.set(null);
         this.job.set(job);
       },
-      error: (error: unknown) => {
+      (error: unknown) => {
         this.saving.set(false);
         this.error.set(
           (error instanceof HttpErrorResponse &&
@@ -169,10 +245,10 @@ export class TechnicianJob implements OnInit {
           this.pending.set(null);
           this.api
             .myJob(this.id())
-            .subscribe({ next: (job) => this.job.set(job), error: () => undefined });
+            .subscribe({ next: (job) => this.show(job), error: () => undefined });
         }
       },
-    });
+    );
   }
 
   private position(): Promise<Coordinates | null> {

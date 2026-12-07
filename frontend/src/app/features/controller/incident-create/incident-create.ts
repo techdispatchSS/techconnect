@@ -75,6 +75,7 @@ export class IncidentCreate {
     slaHours: [''],
     description: ['', [Validators.maxLength(4000)]],
     additionalNotes: ['', [Validators.maxLength(4000)]],
+    accessNotes: ['', [Validators.maxLength(4000)]],
   });
 
   constructor() {
@@ -140,6 +141,7 @@ export class IncidentCreate {
         slaHours: value.slaHours === '' ? null : Number(value.slaHours),
         description: orNull(value.description),
         additionalNotes: orNull(value.additionalNotes),
+        accessNotes: orNull(value.accessNotes),
       })
       .subscribe({
         next: (incident) => {

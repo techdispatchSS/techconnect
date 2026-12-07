@@ -74,6 +74,10 @@ public class Incident {
     @Column(name = "additional_notes")
     private String additionalNotes;
 
+    /** How to get in on site: gate codes, keys, parking. Shown to the technician on the job. */
+    @Column(name = "access_notes")
+    private String accessNotes;
+
     @Column(name = "sla_due_at")
     private Instant slaDueAt;
 

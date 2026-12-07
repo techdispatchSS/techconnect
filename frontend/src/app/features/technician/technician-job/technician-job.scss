@@ -187,3 +187,88 @@
   overflow: hidden;
   background: #fff;
 }
+
+.tj-offline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-left: 4px solid var(--controller-color-accent);
+
+  p {
+    margin: 0;
+    flex: 1 1 220px;
+  }
+}
+
+.tj-offline--problem {
+  border-left-color: var(--controller-color-emphasis);
+}
+
+.tj-contacts,
+.tj-file-list,
+.tj-visits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.tj-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.tj-contact-who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tj-contact-role {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--controller-color-muted);
+}
+
+.tj-contact-name {
+  font-weight: 600;
+}
+
+.tj-contact-phone {
+  color: var(--controller-color-muted);
+}
+
+.tj-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .controller-btn {
+    min-height: 44px;
+    text-decoration: none;
+  }
+}
+
+.tj-files {
+  margin-top: 12px;
+}
+
+.tj-file-list a {
+  word-break: break-word;
+}
+
+.tj-visit summary {
+  cursor: pointer;
+  min-height: 32px;
+}
+
+.tj-visit .tj-details {
+  margin-top: 8px;
+}

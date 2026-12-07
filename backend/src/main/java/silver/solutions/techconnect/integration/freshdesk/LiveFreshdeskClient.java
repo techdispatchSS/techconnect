@@ -58,6 +58,8 @@ public class LiveFreshdeskClient implements FreshdeskClient {
     private final Clock clock;
     /** Company id to name. A company's name is not on the ticket list, and rarely changes. */
     private final Map<Long, Optional<String>> companies = new ConcurrentHashMap<>();
+    private final Map<Long, CachedAttachments> attachmentCache = new ConcurrentHashMap<>();
+    private static final java.time.Duration ATTACHMENT_CACHE = java.time.Duration.ofMinutes(5);
 
     @Autowired
     public LiveFreshdeskClient(FreshdeskProperties properties, TechConnectProperties techConnect) {
@@ -155,6 +157,35 @@ public class LiveFreshdeskClient implements FreshdeskClient {
                 instant(t, "created_at"),
                 instant(t, "updated_at"),
                 customFields);
+    }
+
+    /**
+     * The ticket's attachments: one {@code GET /api/v2/tickets/{id}}, remembered for a few minutes
+     * so reopening a job doesn't spend the shared rate limit again. Freshdesk's links last longer
+     * than that. A ticket that no longer exists has none.
+     */
+    @Override
+    public List<FreshdeskAttachment> attachments(long ticketId) {
+        Instant now = clock.instant();
+        CachedAttachments cached = attachmentCache.get(ticketId);
+        if (cached != null && cached.until().isAfter(now)) {
+            return cached.attachments();
+        }
+        JsonNode ticket = get("/api/v2/tickets/" + ticketId, Map.of()).body();
+        List<FreshdeskAttachment> found = new ArrayList<>();
+        for (JsonNode a : ticket.path("attachments")) {
+            String url = text(a, "attachment_url");
+            if (url != null) {
+                found.add(new FreshdeskAttachment(
+                        text(a, "name"), text(a, "content_type"), a.path("size").asLong(0), url));
+            }
+        }
+        List<FreshdeskAttachment> result = List.copyOf(found);
+        attachmentCache.put(ticketId, new CachedAttachments(result, now.plus(ATTACHMENT_CACHE)));
+        return result;
+    }
+
+    private record CachedAttachments(List<FreshdeskAttachment> attachments, Instant until) {
     }
 
     private String companyName(JsonNode id) {

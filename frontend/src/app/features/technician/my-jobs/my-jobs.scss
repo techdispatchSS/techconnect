@@ -80,3 +80,10 @@
   font-size: 13.5px;
   color: var(--controller-color-muted);
 }
+
+.mj-unsent {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--controller-color-emphasis);
+}

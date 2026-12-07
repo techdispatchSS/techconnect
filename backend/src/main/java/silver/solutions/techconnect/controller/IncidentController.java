@@ -12,11 +12,13 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import silver.solutions.techconnect.dto.request.controller.CreateIncidentRequest;
+import silver.solutions.techconnect.dto.request.controller.UpdateSiteNotesRequest;
 import silver.solutions.techconnect.dto.response.common.PageResponse;
 import silver.solutions.techconnect.dto.response.controller.FreshdeskUpdateResponse;
 import silver.solutions.techconnect.dto.response.controller.IncidentEventResponse;
@@ -93,6 +95,13 @@ public class IncidentController {
     @GetMapping("/{id}")
     public IncidentResponse get(@PathVariable UUID id) {
         return incidentService.get(id);
+    }
+
+    /** The notes technicians see on the job: how to get in, the infrastructure, the inventory. */
+    @PutMapping("/{id}/site-notes")
+    public IncidentResponse updateSiteNotes(
+            @PathVariable UUID id, @Valid @RequestBody UpdateSiteNotesRequest request) {
+        return incidentService.updateSiteNotes(id, request);
     }
 
     /**

@@ -715,3 +715,13 @@ textarea.controller-input {
     max-width: none;
   }
 }
+
+// Technician shell only: no signal, or changes saved on the phone still being sent (#88).
+.ts-offline {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  background: var(--controller-color-accent-soft);
+  color: var(--controller-color-accent-text-soft);
+}

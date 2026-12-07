@@ -1,0 +1,72 @@
+<div class="sn">
+  <div class="sn-head">
+    <span class="sn-label">Site notes for technicians</span>
+    @if (!editing()) {
+      <button type="button" class="sn-edit" (click)="edit()">
+        {{ hasNotes() ? 'Edit' : 'Add' }}
+      </button>
+    }
+  </div>
+
+  @if (editing()) {
+    <form class="sn-form" [formGroup]="form" (ngSubmit)="save()">
+      <div class="controller-field">
+        <label for="sn-access">Getting in</label>
+        <textarea
+          id="sn-access"
+          class="controller-input"
+          rows="2"
+          formControlName="accessNotes"
+          placeholder="Gate codes, who has the keys, where to park."
+        ></textarea>
+      </div>
+      <div class="controller-field">
+        <label for="sn-infra">Equipment on site</label>
+        <input
+          id="sn-infra"
+          class="controller-input"
+          formControlName="infrastructureType"
+          placeholder="e.g. Hikvision NVR, 16 cameras"
+        />
+      </div>
+      <div class="controller-field">
+        <label for="sn-stock">Already on site</label>
+        <textarea
+          id="sn-stock"
+          class="controller-input"
+          rows="2"
+          formControlName="inventoryNotes"
+          placeholder="Spares and parts kept at the site."
+        ></textarea>
+      </div>
+      @if (error(); as message) {
+        <p class="sn-error" role="alert">{{ message }}</p>
+      }
+      <div class="sn-actions">
+        <button type="button" class="controller-btn controller-btn-secondary" (click)="cancel()">
+          Cancel
+        </button>
+        <button type="submit" class="controller-btn controller-btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Saving…' : 'Save notes' }}
+        </button>
+      </div>
+    </form>
+  } @else if (hasNotes()) {
+    <dl class="sn-list">
+      @if (incident().accessNotes) {
+        <dt>Getting in</dt>
+        <dd>{{ incident().accessNotes }}</dd>
+      }
+      @if (incident().infrastructureType) {
+        <dt>Equipment</dt>
+        <dd>{{ incident().infrastructureType }}</dd>
+      }
+      @if (incident().inventoryNotes) {
+        <dt>Already on site</dt>
+        <dd>{{ incident().inventoryNotes }}</dd>
+      }
+    </dl>
+  } @else {
+    <p class="sn-empty">None yet. The technician sees these on the job.</p>
+  }
+</div>

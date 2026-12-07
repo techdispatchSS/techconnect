@@ -6,7 +6,7 @@ import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { TrimOnBlur } from '../../../shared/trim-on-blur';
 import { REQUIRED_PER_PHASE } from '../job-photos/job-photos';
 import { SignaturePad } from '../signature-pad/signature-pad';
-import { TechnicianApiService } from '../technician-api.service';
+import { JobSyncService } from '../offline/job-sync.service';
 import { JobReport, MyJob } from '../technician.models';
 
 /** The server's limit on parts in one report. */
@@ -27,7 +27,7 @@ const NOT_BLANK = /\S/;
   styleUrl: './job-report-form.scss',
 })
 export class JobReportForm {
-  private readonly api = inject(TechnicianApiService);
+  private readonly sync = inject(JobSyncService);
   private readonly fb = inject(FormBuilder).nonNullable;
 
   readonly jobId = input.required<string>();
@@ -125,12 +125,12 @@ export class JobReportForm {
     }
     this.saving.set(true);
     this.error.set(null);
-    this.api.submitReport(this.jobId(), this.toReport()).subscribe({
-      next: (job) => {
+    this.sync.report(this.jobId(), this.toReport()).then(
+      ({ job }) => {
         this.saving.set(false);
         this.submitted.emit(job);
       },
-      error: (error: unknown) => {
+      (error: unknown) => {
         this.saving.set(false);
         this.error.set(
           (error instanceof HttpErrorResponse &&
@@ -141,7 +141,7 @@ export class JobReportForm {
           this.stale.emit();
         }
       },
-    });
+    );
   }
 
   private newPart() {

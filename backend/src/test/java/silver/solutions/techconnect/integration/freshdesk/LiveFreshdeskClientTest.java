@@ -210,6 +210,37 @@ class LiveFreshdeskClientTest {
     }
 
     @Test
+    void listsATicketsFilesAndRemembersThemForAFewMinutes() {
+        server.expect(once(), requestTo(BASE + "/api/v2/tickets/201"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        {"id":201,"attachments":[
+                          {"name":"floor-plan.pdf","content_type":"application/pdf","size":48213,
+                           "attachment_url":"https://files.example/floor-plan.pdf?sig=abc"},
+                          {"name":"no-link.txt","content_type":"text/plain","size":3}]}""",
+                        MediaType.APPLICATION_JSON));
+
+        LiveFreshdeskClient client = client(5);
+        var files = client.attachments(201);
+        assertThat(files).singleElement().satisfies(f -> {
+            assertThat(f.name()).isEqualTo("floor-plan.pdf");
+            assertThat(f.contentType()).isEqualTo("application/pdf");
+            assertThat(f.size()).isEqualTo(48213);
+            assertThat(f.url()).isEqualTo("https://files.example/floor-plan.pdf?sig=abc");
+        });
+        // Asked again straight away: from memory, no second request.
+        assertThat(client.attachments(201)).hasSize(1);
+        server.verify();
+    }
+
+    @Test
+    void aTicketThatIsGoneHasNoFiles() {
+        server.expect(once(), requestTo(BASE + "/api/v2/tickets/404"))
+                .andRespond(withStatus(org.springframework.http.HttpStatus.NOT_FOUND));
+        assertThat(client(5).attachments(404)).isEmpty();
+    }
+
+    @Test
     void refusesToRunAlongsideTheSimulatedFreshdesk() {
         assertThatThrownBy(() -> client(5, true))
                 .isInstanceOf(IllegalStateException.class)

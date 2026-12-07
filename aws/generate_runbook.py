@@ -405,10 +405,10 @@ env_table = Table([
     ["AWS_JOB_EVIDENCE_BUCKET", "tc-job-evidence-techs (section 7a; blank = documents bucket)"],
     ["TECHCONNECT_TRUSTED_PROXY_HOPS", "2"],
     ["FIREBASE_PROJECT_ID", "techconnect-b4468"],
-    ["FIREBASE_WEB_API_KEY", "firebaseConfig.apiKey (Project settings > General > web app)"],
-    ["FIREBASE_MESSAGING_SENDER_ID", "firebaseConfig.messagingSenderId"],
-    ["FIREBASE_WEB_APP_ID", "firebaseConfig.appId"],
-    ["FIREBASE_VAPID_KEY", "Cloud Messaging > Web Push certificates > key pair"],
+    ["FIREBASE_WEB_API_KEY", "AIzaSyB5x3eNu8kwmnaWwhfOXccVXs_4emPy8HY"],
+    ["FIREBASE_MESSAGING_SENDER_ID", "862725051187"],
+    ["FIREBASE_WEB_APP_ID", "1:862725051187:web:4e97bd86ae64159a562446"],
+    ["FIREBASE_VAPID_KEY", "BF0gsz9q7tMnGangkxNR5Q5uMhGKc9nhWbtOk1W11kxAZxyEua3P9COrPi\n_FxyxzQI5uFf3FV1lCwjd91LefJBg  (one value)"],
 ], colWidths=[180, 320])
 env_table.setStyle(TableStyle([
     ("FONTSIZE", (0, 0), (-1, -1), 8.3),
@@ -455,7 +455,8 @@ note_(
 note_(
     "<b>Firebase (job alerts on technicians' devices):</b> the five plain FIREBASE_* values are public by "
     "design: they identify the project to browsers and grant nothing. The service account key is the "
-    "secret, from SSM. Alerts stay off until the project id and the key are both set, and the app only "
+    "secret, from SSM. The web values come from Project settings &rarr; General &rarr; the web app's "
+    "firebaseConfig, and the VAPID key from Cloud Messaging &rarr; Web Push certificates. Alerts stay off until the project id and the key are both set, and the app only "
     "offers technicians the option to turn alerts on once the four web values are set too. In Firebase, "
     "<b>Cloud Messaging API (V1)</b> must show as enabled."
 )
@@ -518,10 +519,10 @@ aws ecs create-express-gateway-service \\
       {"name": "AWS_JOB_EVIDENCE_BUCKET", "value": "tc-job-evidence-techs"},
       {"name": "TECHCONNECT_TRUSTED_PROXY_HOPS", "value": "2"},
       {"name": "FIREBASE_PROJECT_ID", "value": "techconnect-b4468"},
-      {"name": "FIREBASE_WEB_API_KEY", "value": "<firebaseConfig.apiKey>"},
-      {"name": "FIREBASE_MESSAGING_SENDER_ID", "value": "<firebaseConfig.messagingSenderId>"},
-      {"name": "FIREBASE_WEB_APP_ID", "value": "<firebaseConfig.appId>"},
-      {"name": "FIREBASE_VAPID_KEY", "value": "<web-push-public-key>"}
+      {"name": "FIREBASE_WEB_API_KEY", "value": "AIzaSyB5x3eNu8kwmnaWwhfOXccVXs_4emPy8HY"},
+      {"name": "FIREBASE_MESSAGING_SENDER_ID", "value": "862725051187"},
+      {"name": "FIREBASE_WEB_APP_ID", "value": "1:862725051187:web:4e97bd86ae64159a562446"},
+      {"name": "FIREBASE_VAPID_KEY", "value": "BF0gsz9q7tMnGangkxNR5Q5uMhGKc9nhWbtOk1W11kxAZxyEua3P9COrPi_FxyxzQI5uFf3FV1lCwjd91LefJBg"}
     ],
     "secrets": [
       {"name": "POSTGRES_PASSWORD", "valueFrom": "arn:aws:ssm:eu-west-1:440427555121:parameter/techdispatch/prod/db-password"},

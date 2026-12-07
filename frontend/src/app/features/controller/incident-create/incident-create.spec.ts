@@ -85,6 +85,7 @@ describe('IncidentCreate', () => {
       slaHours: null,
       description: 'Cameras offline.',
       additionalNotes: null,
+      accessNotes: null,
     });
   });
 

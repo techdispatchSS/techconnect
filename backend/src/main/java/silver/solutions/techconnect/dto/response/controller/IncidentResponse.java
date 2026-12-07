@@ -22,6 +22,10 @@ public record IncidentResponse(
         String contactPhone,
         String description,
         String additionalNotes,
+        /** Site notes the controller keeps for technicians (#87). */
+        String accessNotes,
+        String infrastructureType,
+        String inventoryNotes,
         Instant slaDueAt,
         Instant createdAt,
         List<String> requiredSkills,

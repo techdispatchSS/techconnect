@@ -120,6 +120,18 @@ export class ControllerApiService {
     return this.http.post<Incident>('v1/controller/incidents', request);
   }
 
+  /** The site notes technicians see on the job (#87). Each replaces what was there. */
+  updateSiteNotes(
+    id: string,
+    notes: {
+      accessNotes: string | null;
+      infrastructureType: string | null;
+      inventoryNotes: string | null;
+    },
+  ): Observable<Incident> {
+    return this.http.put<Incident>(`v1/controller/incidents/${id}/site-notes`, notes);
+  }
+
   // --- jobs (FR-05–FR-07) ------------------------------------------------------------------
 
   listJobs(

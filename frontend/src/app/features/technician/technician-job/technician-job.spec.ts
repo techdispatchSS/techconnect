@@ -71,12 +71,36 @@ function myJob(status: JobStatus, nextSteps: JobStatus[]): MyJob {
       routeDriveMinutes: null,
     },
   };
-  return { detail, nextSteps };
+  return {
+    detail,
+    nextSteps,
+    contacts: [
+      { role: 'SITE', name: 'Sipho', phone: '+27 82 000 0000', whatsapp: '27820000000' },
+      { role: 'CONTROLLER', name: 'Lerato', phone: '011 555 0100', whatsapp: '27115550100' },
+    ],
+    site: {
+      accessNotes: null,
+      infrastructureType: null,
+      inventoryNotes: null,
+      additionalNotes: null,
+      dispatchSiteContact: null,
+      hasTicketFiles: false,
+      previousVisits: [],
+    },
+  };
 }
+
+/** Every step goes with a key and the time it was taken, so a retry is only done once. */
+const sent = { key: expect.any(String), occurredAt: expect.any(String) };
 
 describe('TechnicianJob', () => {
   const pushes = new Subject<RealtimeEvent>();
-  let api: { myJob: ReturnType<typeof vi.fn>; updateJobStatus: ReturnType<typeof vi.fn> };
+  let api: {
+    myJob: ReturnType<typeof vi.fn>;
+    updateJobStatus: ReturnType<typeof vi.fn>;
+    lastSeen?: ReturnType<typeof vi.fn>;
+    ticketFiles?: ReturnType<typeof vi.fn>;
+  };
   let location: { current: ReturnType<typeof vi.fn> };
 
   /** Lets the position lookup on arrival settle. */
@@ -133,7 +157,10 @@ describe('TechnicianJob', () => {
     expect(api.myJob).toHaveBeenCalledWith('j1');
     expect(text).toContain('Acme Mining');
     expect(text).toContain('Sipho');
-    expect(el(fixture).querySelector('a[href="tel:+27 82 000 0000"]')).not.toBeNull();
+    expect(el(fixture).querySelector('a[href="tel:+27820000000"]')).not.toBeNull();
+    expect(el(fixture).querySelector('a[href="https://wa.me/27820000000"]')).not.toBeNull();
+    expect(el(fixture).querySelector('a[href="tel:0115550100"]')).not.toBeNull();
+    expect(text).toContain('Lerato');
     const navigate = el(fixture).querySelector<HTMLAnchorElement>('a.tj-navigate');
     expect(navigate?.getAttribute('href')).toContain('destination=-26.1076%2C28.0567');
     expect(navigate?.getAttribute('target')).toBe('_blank');
@@ -173,10 +200,13 @@ describe('TechnicianJob', () => {
     click(fixture, "I've arrived");
     await settle(fixture);
 
-    expect(api.updateJobStatus).toHaveBeenCalledWith('j1', 'ON_SITE', undefined, {
-      latitude: -26.1077,
-      longitude: 28.0568,
-    });
+    expect(api.updateJobStatus).toHaveBeenCalledWith(
+      'j1',
+      'ON_SITE',
+      undefined,
+      { latitude: -26.1077, longitude: 28.0568 },
+      sent,
+    );
     expect(buttons(fixture)).toEqual(['Start work']);
   });
 
@@ -188,7 +218,7 @@ describe('TechnicianJob', () => {
     click(fixture, "I've arrived");
     await settle(fixture);
 
-    expect(api.updateJobStatus).toHaveBeenCalledWith('j1', 'ON_SITE', undefined, null);
+    expect(api.updateJobStatus).toHaveBeenCalledWith('j1', 'ON_SITE', undefined, null, sent);
   });
 
   it('shows the photos panel from arriving on site', () => {
@@ -231,7 +261,7 @@ describe('TechnicianJob', () => {
     expect(buttons(fixture)).toEqual(['Mark work complete', 'Put on hold']);
   });
 
-  it('asks why before putting the job on hold', () => {
+  it('asks why before putting the job on hold', async () => {
     const fixture = setup(of(myJob('WORK_STARTED', ['ON_HOLD', 'COMPLETE'])));
     api.updateJobStatus.mockReturnValue(of(myJob('ON_HOLD', ['WORK_RESUMED'])));
 
@@ -244,8 +274,15 @@ describe('TechnicianJob', () => {
     reason.value = 'Waiting for parts';
     reason.dispatchEvent(new Event('input'));
     click(fixture, 'Put on hold');
+    await settle(fixture);
 
-    expect(api.updateJobStatus).toHaveBeenCalledWith('j1', 'ON_HOLD', 'Waiting for parts');
+    expect(api.updateJobStatus).toHaveBeenCalledWith(
+      'j1',
+      'ON_HOLD',
+      'Waiting for parts',
+      null,
+      sent,
+    );
     expect(buttons(fixture)).toEqual(['Resume work']);
   });
 
@@ -273,7 +310,7 @@ describe('TechnicianJob', () => {
     expect(text).toContain('Serial SN-1');
   });
 
-  it('asks once more before marking the work complete', () => {
+  it('asks once more before marking the work complete', async () => {
     const fixture = setup(of(myJob('WORK_RESUMED', ['ON_HOLD', 'COMPLETE'])));
     api.updateJobStatus.mockReturnValue(of(myJob('COMPLETE', [])));
 
@@ -282,8 +319,9 @@ describe('TechnicianJob', () => {
     expect(el(fixture).textContent).toContain("You can't undo this.");
 
     click(fixture, 'Mark work complete');
+    await settle(fixture);
 
-    expect(api.updateJobStatus).toHaveBeenCalledWith('j1', 'COMPLETE', undefined);
+    expect(api.updateJobStatus).toHaveBeenCalledWith('j1', 'COMPLETE', undefined, null, sent);
     expect(el(fixture).querySelector('app-job-report-form')).not.toBeNull();
   });
 
@@ -305,6 +343,78 @@ describe('TechnicianJob', () => {
 
     expect(el(fixture).textContent).toContain('A job that is on site cannot move to on site.');
     expect(buttons(fixture)).toContain('Start work');
+  });
+
+  it('tells them how to get in, what is there, and what was done on earlier visits', () => {
+    const job = myJob('EN_ROUTE', ['ON_SITE']);
+    const fixture = setup(
+      of({
+        ...job,
+        site: {
+          ...job.site,
+          accessNotes: 'Gate code 4412; sign in at security.',
+          inventoryNotes: '8 cameras, 1 NVR in the server room.',
+          previousVisits: [
+            {
+              visitedAt: '2026-09-01T10:00:00Z',
+              technicianName: 'Bongani',
+              byYou: false,
+              status: 'CLOSED',
+              resolutionNotes: 'Re-terminated the east fence cable.',
+              rootCause: null,
+              recommendations: null,
+            },
+          ],
+        },
+      }),
+    );
+    const text = el(fixture).textContent ?? '';
+
+    expect(text).toContain('About the site');
+    expect(text).toContain('Gate code 4412; sign in at security.');
+    expect(text).toContain('8 cameras, 1 NVR in the server room.');
+    expect(text).toContain('Earlier visits here');
+    expect(text).toContain('Bongani');
+    expect(text).toContain('Re-terminated the east fence cable.');
+  });
+
+  it("lists the ticket's files only when asked", () => {
+    const job = myJob('EN_ROUTE', ['ON_SITE']);
+    api.ticketFiles = vi.fn().mockReturnValue(
+      of([
+        {
+          name: 'floor-plan.pdf',
+          contentType: 'application/pdf',
+          size: 2048,
+          url: 'https://x/f',
+        },
+      ]),
+    );
+    const fixture = setup(of({ ...job, site: { ...job.site, hasTicketFiles: true } }));
+    expect(api.ticketFiles).not.toHaveBeenCalled();
+
+    click(fixture, "Show the ticket's files");
+
+    expect(api.ticketFiles).toHaveBeenCalledWith('j1');
+    expect(el(fixture).querySelector('a[href="https://x/f"]')?.textContent).toContain(
+      'floor-plan.pdf',
+    );
+  });
+
+  it('keeps going without signal, saving the step on the phone', async () => {
+    const start = myJob('EN_ROUTE', ['ON_SITE']);
+    api.lastSeen = vi.fn().mockReturnValue(start);
+    const fixture = setup(of(start));
+    api.updateJobStatus.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' })),
+    );
+
+    click(fixture, "I've arrived");
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(el(fixture).textContent).toContain('Saved on this phone.');
+    expect(buttons(fixture)).toEqual(['Start work']);
   });
 
   it("says when the job isn't theirs", () => {

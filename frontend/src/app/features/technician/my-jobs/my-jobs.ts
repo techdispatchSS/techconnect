@@ -6,6 +6,7 @@ import { RealtimeService } from '../../../core/realtime/realtime.service';
 import { JOB_STATUS_LABELS, JobSummary } from '../../controller/controller.models';
 import { statusTone } from '../../controller/job-format';
 import { IN_HAND } from '../job-steps';
+import { JobSyncService } from '../offline/job-sync.service';
 import { TechnicianApiService } from '../technician-api.service';
 
 /**
@@ -20,13 +21,19 @@ import { TechnicianApiService } from '../technician-api.service';
 })
 export class MyJobs {
   private readonly api = inject(TechnicianApiService);
+  readonly sync = inject(JobSyncService);
 
   readonly labels = JOB_STATUS_LABELS;
   readonly statusTone = statusTone;
   private readonly all = signal<JobSummary[] | null>(null);
   readonly loadFailed = signal(false);
 
-  readonly inHand = computed(() => (this.all() ?? []).filter((job) => IN_HAND.has(job.status)));
+  /** At the status each will have once what is saved on the phone is sent (#88). */
+  readonly inHand = computed(() =>
+    (this.all() ?? [])
+      .map((job) => this.sync.summary(job))
+      .filter((job) => IN_HAND.has(job.status)),
+  );
   readonly loaded = computed(() => this.all() !== null);
 
   constructor() {
@@ -35,6 +42,7 @@ export class MyJobs {
       .on('JOB_CHANGED')
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.reload());
+    this.sync.sent.pipe(takeUntilDestroyed()).subscribe(() => this.reload());
   }
 
   reload(): void {

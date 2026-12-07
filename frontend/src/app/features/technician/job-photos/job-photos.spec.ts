@@ -54,6 +54,12 @@ describe('JobPhotos', () => {
     } as unknown as Event);
   }
 
+  /** Sends go through the phone's outbox (#88), which answers a moment later. */
+  async function settle(fixture: ComponentFixture<JobPhotos>): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+  }
+
   beforeEach(() => {
     api = { addPhoto: vi.fn(), removePhoto: vi.fn() };
   });
@@ -85,8 +91,9 @@ describe('JobPhotos', () => {
     fixture.componentInstance.changed.subscribe(changed);
 
     await choose(fixture, 1);
+    await settle(fixture);
 
-    expect(api.addPhoto).toHaveBeenCalledWith('j1', 'AFTER', shrunk);
+    expect(api.addPhoto).toHaveBeenCalledWith('j1', 'AFTER', shrunk, expect.any(String));
     expect(changed).toHaveBeenCalledWith(job);
   });
 
@@ -103,7 +110,7 @@ describe('JobPhotos', () => {
     const fixture = setup(detail('ON_SITE'));
 
     await choose(fixture, 0);
-    fixture.detectChanges();
+    await settle(fixture);
 
     expect(el(fixture).textContent).toContain('The photo must be a JPG or PNG image.');
   });
@@ -151,7 +158,7 @@ describe('JobPhotos', () => {
       expect(fixture.componentInstance.cameraFor()).toBe('BEFORE');
     });
 
-    it('sends the photo as taken (already small) and closes the camera', () => {
+    it('sends the photo as taken (already small) and closes the camera', async () => {
       const job = { detail: detail('ON_SITE', [photo('b1', 'BEFORE')]) } as MyJob;
       api.addPhoto.mockReturnValue(of(job));
       const fixture = setup(detail('ON_SITE'));
@@ -159,8 +166,9 @@ describe('JobPhotos', () => {
       fixture.componentInstance.openCamera('BEFORE');
 
       fixture.componentInstance.photographed('BEFORE', frame);
+      await settle(fixture);
 
-      expect(api.addPhoto).toHaveBeenCalledWith('j1', 'BEFORE', frame);
+      expect(api.addPhoto).toHaveBeenCalledWith('j1', 'BEFORE', frame, expect.any(String));
       expect(fixture.componentInstance.cameraFor()).toBeNull();
     });
 

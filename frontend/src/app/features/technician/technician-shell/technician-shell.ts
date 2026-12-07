@@ -22,6 +22,7 @@ import { ProfileDialog } from '../../../layout/profile-dialog/profile-dialog';
 import { InstallButton } from '../../../shared/install-button/install-button';
 import { Logo } from '../../../shared/logo/logo';
 import { JobAlertsService } from '../job-alerts/job-alerts.service';
+import { JobSyncService } from '../offline/job-sync.service';
 
 /**
  * The technician app's frame: the same rail, header and account button as the controller
@@ -45,6 +46,7 @@ export class TechnicianShell implements OnInit {
   private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly themeService = inject(ThemeService);
   private readonly alerts = inject(JobAlertsService);
+  readonly sync = inject(JobSyncService);
 
   readonly theme = this.themeService.theme;
 
@@ -136,7 +138,24 @@ export class TechnicianShell implements OnInit {
     });
   }
 
+  /**
+   * Changes saved on the phone and not sent yet are the signed-in technician's: signing out
+   * drops them, so ask first (#88). The phone's offline copies go too, as phones are shared.
+   */
   logout(): void {
-    void this.alerts.beforeSignOut().finally(() => this.auth.logout());
+    const unsent = this.sync.pendingCount();
+    if (
+      unsent > 0 &&
+      !window.confirm(
+        `${unsent === 1 ? '1 change' : `${unsent} changes`} on this phone haven't been sent yet ` +
+          '(no signal). Signing out deletes them. Sign out anyway?',
+      )
+    ) {
+      return;
+    }
+    void this.alerts
+      .beforeSignOut()
+      .then(() => this.sync.clear())
+      .finally(() => this.auth.logout());
   }
 }

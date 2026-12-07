@@ -5,6 +5,7 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { AuthImage } from '../../../shared/auth-image/auth-image';
 import { CameraCapture, inPageCameraAvailable } from '../camera-capture/camera-capture';
 import { JobDetail, JobPhoto, JobStatus, PhotoPhase } from '../../controller/controller.models';
+import { JobSyncService } from '../offline/job-sync.service';
 import { TechnicianApiService } from '../technician-api.service';
 import { MyJob } from '../technician.models';
 import { PhotoShrinker } from './photo-shrinker.service';
@@ -36,6 +37,7 @@ const BEFORE_FROM: readonly JobStatus[] = [
 })
 export class JobPhotos {
   private readonly api = inject(TechnicianApiService);
+  private readonly sync = inject(JobSyncService);
   private readonly shrinker = inject(PhotoShrinker);
 
   readonly jobId = input.required<string>();
@@ -112,18 +114,18 @@ export class JobPhotos {
   private send(phase: PhotoPhase, photo: Blob): void {
     this.busy.set(phase);
     this.error.set(null);
-    this.api.addPhoto(this.jobId(), phase, photo).subscribe({
-      next: (job) => {
+    this.sync.photo(this.jobId(), phase, photo).then(
+      ({ job }) => {
         this.busy.set(null);
         this.changed.emit(job);
       },
-      error: (error: unknown) => {
+      (error: unknown) => {
         this.busy.set(null);
         this.error.set(
           this.messageOf(error) ?? "Couldn't send the photo. Check your connection and try again.",
         );
       },
-    });
+    );
   }
 
   remove(photo: JobPhoto): void {

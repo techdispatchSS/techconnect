@@ -35,6 +35,7 @@ import {
 import { FreshdeskStatusService } from '../freshdesk-status.service';
 import { NewIncidentNotifierService } from '../new-incident-notifier.service';
 import { Skeleton } from '../../../shared/skeleton/skeleton';
+import { SiteNotes } from '../site-notes/site-notes';
 
 /** Matches the design mockup's auto-refresh cadence for the incident queue. */
 const REFRESH_INTERVAL_MS = 30_000;
@@ -42,7 +43,7 @@ const PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-incident-queue',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, Skeleton],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink, SiteNotes, Skeleton],
   templateUrl: './incident-queue.html',
   styleUrl: './incident-queue.scss',
 })
@@ -445,6 +446,16 @@ export class IncidentQueue implements OnInit {
 
   /** `silent` is the background refresh: it swaps the rows in place rather than blanking the
    * table to "Loading…" every 30 seconds under someone who is reading it. */
+  /** Put the saved notes on the incident where it is shown, without reloading the queue. */
+  siteNotesSaved(updated: Incident): void {
+    this.incidents.update((list) =>
+      list.map((incident) => (incident.id === updated.id ? updated : incident)),
+    );
+    if (this.pinned()?.id === updated.id) {
+      this.pinned.set(updated);
+    }
+  }
+
   private load(silent = false): void {
     if (!silent) {
       this.loading.set(true);

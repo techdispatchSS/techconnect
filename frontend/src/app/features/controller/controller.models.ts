@@ -39,6 +39,10 @@ export interface Incident {
   contactPhone: string | null;
   description: string | null;
   additionalNotes: string | null;
+  /** Site notes kept for technicians (#87). */
+  accessNotes: string | null;
+  infrastructureType: string | null;
+  inventoryNotes: string | null;
   slaDueAt: string | null;
   createdAt: string;
   requiredSkills: string[];
@@ -188,6 +192,8 @@ export interface CreateIncidentRequest {
   slaHours: number | null;
   description: string | null;
   additionalNotes: string | null;
+  /** How to get in on site, for the technician (#87). */
+  accessNotes: string | null;
 }
 
 /** How the Freshdesk connection stands. `simulation` also gates the demo-only controls. */
@@ -327,6 +333,11 @@ export interface JobPhoto {
   uploadedAt: string;
   /** A "before" photo that only arrived once the work was complete. */
   takenAfterWork: boolean;
+  /**
+   * Technician app only: a photo saved on the phone and not sent yet (#88), shown from this local
+   * address. Never from the server.
+   */
+  localUrl?: string;
 }
 
 /** Either a name and a signature, or the reason nobody could sign. `signedAt` is the server's. */

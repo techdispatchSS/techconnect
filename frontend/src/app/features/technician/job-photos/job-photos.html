@@ -12,15 +12,24 @@
       <ul class="jp-grid">
         @for (photo of photos; track photo.id) {
           <li class="jp-item">
-            <app-auth-image
-              class="jp-thumb"
-              [src]="photoUrl(photo)"
-              [alt]="(phase === 'BEFORE' ? 'Before' : 'After') + ' photo ' + ($index + 1)"
-            />
+            @if (photo.localUrl) {
+              <img
+                class="jp-thumb"
+                [src]="photo.localUrl"
+                [alt]="(phase === 'BEFORE' ? 'Before' : 'After') + ' photo ' + ($index + 1)"
+              />
+              <span class="jp-flag">Not sent yet</span>
+            } @else {
+              <app-auth-image
+                class="jp-thumb"
+                [src]="photoUrl(photo)"
+                [alt]="(phase === 'BEFORE' ? 'Before' : 'After') + ' photo ' + ($index + 1)"
+              />
+            }
             @if (photo.takenAfterWork) {
               <span class="jp-flag">Taken after the work</span>
             }
-            @if (!locked()) {
+            @if (!locked() && !photo.localUrl) {
               <button
                 type="button"
                 class="jp-remove"

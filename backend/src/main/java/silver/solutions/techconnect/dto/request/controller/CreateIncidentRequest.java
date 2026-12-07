@@ -28,5 +28,7 @@ public record CreateIncidentRequest(
         /** Response target in hours; defaults from the priority when omitted. */
         @Min(1) @Max(168) Integer slaHours,
         @Size(max = 4000) String description,
-        @Size(max = 4000) String additionalNotes) {
+        @Size(max = 4000) String additionalNotes,
+        /** How to get in on site, for the technician (#87). */
+        @Size(max = 4000) String accessNotes) {
 }

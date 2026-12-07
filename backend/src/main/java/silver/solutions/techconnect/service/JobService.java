@@ -212,6 +212,18 @@ public class JobService {
     @Transactional
     public Job advance(
             UUID jobId, UUID technicianId, JobStatus to, String reason, Double latitude, Double longitude) {
+        return advance(jobId, technicianId, to, reason, latitude, longitude, null);
+    }
+
+    /**
+     * How far back a step saved offline may be dated (#88). Older than this, or before the job's
+     * last change, and it is dated at the earliest moment that still makes sense.
+     */
+    static final Duration OFFLINE_GRACE = Duration.ofHours(24);
+
+    public Job advance(
+            UUID jobId, UUID technicianId, JobStatus to, String reason, Double latitude, Double longitude,
+            Instant occurredAt) {
         Job job = lock(jobId);
         requireHolder(job, technicianId);
 
@@ -225,7 +237,7 @@ public class JobService {
             throw ApiException.badRequest("Say why the job is being put on hold.");
         }
 
-        Instant now = Instant.now();
+        Instant now = actedAt(job, occurredAt);
         switch (to) {
             case ON_SITE -> arrive(job, now, latitude, longitude);
             case WORK_STARTED -> job.setStartedAt(now);
@@ -240,7 +252,7 @@ public class JobService {
         JobStatus from = job.getStatus();
         job.setStatus(to);
         jobs.save(job);
-        record(job, from, to, note, technicianId);
+        record(job, from, to, note, technicianId, now);
 
         switch (to) {
             case ON_HOLD -> setIncidentStatus(job.getIncidentId(), IncidentStatus.ON_HOLD);
@@ -590,8 +602,31 @@ public class JobService {
         }
     }
 
+    /**
+     * When a step happened: the phone's time for one sent late, kept between the job's last change
+     * (and {@link #OFFLINE_GRACE} ago) and now; the server's time otherwise.
+     */
+    private Instant actedAt(Job job, Instant occurredAt) {
+        Instant now = Instant.now();
+        if (occurredAt == null || !occurredAt.isBefore(now)) {
+            return now;
+        }
+        Instant earliest = now.minus(OFFLINE_GRACE);
+        Instant lastChange = history.findByJobIdOrderByChangedAtDesc(job.getId()).stream()
+                .findFirst().map(JobStatusHistory::getChangedAt).orElse(job.getCreatedAt());
+        if (lastChange != null && lastChange.isAfter(earliest)) {
+            earliest = lastChange;
+        }
+        return occurredAt.isBefore(earliest) ? earliest : occurredAt;
+    }
+
     private void record(Job job, JobStatus previous, JobStatus status, String reason, UUID by) {
+        record(job, previous, status, reason, by, Instant.now());
+    }
+
+    private void record(Job job, JobStatus previous, JobStatus status, String reason, UUID by, Instant at) {
         JobStatusHistory entry = new JobStatusHistory();
+        entry.setChangedAt(at);
         entry.setJobId(job.getId());
         entry.setPreviousStatus(previous);
         entry.setStatus(status);

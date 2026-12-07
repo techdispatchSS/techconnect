@@ -195,6 +195,15 @@
     </header>
 
     <div class="controller-shell-content">
+      @if (!sync.online() || sync.pendingCount() > 0) {
+        <p class="ts-offline" role="status">
+          @if (!sync.online()) {
+            No signal. You can keep working; changes are saved on this phone.
+          } @else {
+            Sending changes saved on this phone…
+          }
+        </p>
+      }
       <router-outlet />
     </div>
   </div>

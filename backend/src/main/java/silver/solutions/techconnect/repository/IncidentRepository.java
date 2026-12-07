@@ -27,6 +27,13 @@ public interface IncidentRepository
 
     Optional<Incident> findByFreshdeskTicketId(String freshdeskTicketId);
 
+    /** Other incidents at the same address, ignoring case and surrounding spaces (#87). */
+    @Query("""
+            select i.id from Incident i
+            where i.id <> :id and lower(trim(i.siteAddress)) = lower(trim(:address))
+            """)
+    java.util.List<UUID> findOtherIdsAtAddress(@Param("id") UUID id, @Param("address") String address);
+
     /**
      * Row-locked read, so two Controllers dispatching the same incident at once (or a dispatch
      * racing the sweep that re-queues an expired one) serialise instead of both passing the

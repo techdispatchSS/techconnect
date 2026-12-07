@@ -28,6 +28,10 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
 
     List<Job> findByIncidentIdIn(Collection<UUID> incidentIds);
 
+    /** Earlier visits to a site: the latest finished jobs on these incidents, other than this one. */
+    List<Job> findTop5ByIncidentIdInAndIdNotAndStatusInOrderByCreatedAtDesc(
+            Collection<UUID> incidentIds, UUID excludedJobId, Collection<JobStatus> statuses);
+
     List<Job> findByDispatchIdIn(Collection<UUID> dispatchIds);
 
     List<Job> findByTechnicianIdInAndStatusIn(Collection<UUID> technicianIds, Collection<JobStatus> statuses);

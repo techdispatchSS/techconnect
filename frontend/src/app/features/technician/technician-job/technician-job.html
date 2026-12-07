@@ -59,6 +59,74 @@
       }
     </header>
 
+    @if (waiting() > 0) {
+      <div class="controller-card tj-offline" role="status">
+        <p>
+          <strong>Saved on this phone.</strong>
+          {{ waiting() === 1 ? '1 change' : waiting() + ' changes' }} will be sent when you have
+          signal. Keep working; they go in the order you made them.
+        </p>
+        <button type="button" class="controller-btn controller-btn-secondary" (click)="sendNow()">
+          Try sending now
+        </button>
+      </div>
+    }
+    @if (problem(); as message) {
+      <div class="controller-card tj-offline tj-offline--problem" role="alert">
+        <p>{{ message }}</p>
+        <button
+          type="button"
+          class="controller-btn controller-btn-secondary"
+          (click)="dismissProblem()"
+        >
+          OK
+        </button>
+      </div>
+    }
+
+    @if (current.contacts.length > 0) {
+      <section class="controller-card tj-section" aria-labelledby="tj-contacts">
+        <h3 class="tj-subtitle" id="tj-contacts">Contacts</h3>
+        <ul class="tj-contacts">
+          @for (contact of current.contacts; track contact.role) {
+            <li class="tj-contact">
+              <span class="tj-contact-who">
+                <span class="tj-contact-role">{{ contactLabels[contact.role] }}</span>
+                @if (contact.name && contact.role !== 'CONTROL_ROOM') {
+                  <span class="tj-contact-name">{{ contact.name }}</span>
+                }
+                <span class="tj-contact-phone">{{ contact.phone }}</span>
+              </span>
+              <span class="tj-contact-actions">
+                <a
+                  class="controller-btn controller-btn-primary"
+                  [href]="callHref(contact.phone)"
+                  [attr.aria-label]="'Call ' + (contact.name ?? contactLabels[contact.role])"
+                  >Call</a
+                >
+                @if (contact.whatsapp) {
+                  <a
+                    class="controller-btn controller-btn-secondary"
+                    [href]="whatsappHref(contact.whatsapp)"
+                    target="_blank"
+                    rel="noopener"
+                    [attr.aria-label]="'WhatsApp ' + (contact.name ?? contactLabels[contact.role])"
+                    >WhatsApp</a
+                  >
+                }
+                <a
+                  class="controller-btn controller-btn-secondary"
+                  [href]="smsHref(contact.phone)"
+                  [attr.aria-label]="'Text ' + (contact.name ?? contactLabels[contact.role])"
+                  >SMS</a
+                >
+              </span>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
     @if (showPhotos()) {
       <app-job-photos [jobId]="id()" [detail]="current.detail" (changed)="job.set($event)" />
     }
@@ -129,7 +197,13 @@
         (stale)="load()"
       />
     } @else if (current.detail.job.status === 'SUBMITTED') {
-      <p class="tj-next">Report submitted. The controller will review it and close the job.</p>
+      <p class="tj-next">
+        @if (waiting() > 0) {
+          Report saved on this phone. It will be sent with your other changes when you have signal.
+        } @else {
+          Report submitted. The controller will review it and close the job.
+        }
+      </p>
     } @else if (current.detail.job.status === 'CLOSED') {
       <p class="tj-next">
         Closed{{ current.detail.closedByName ? ' by ' + current.detail.closedByName : '' }}.
@@ -139,16 +213,9 @@
     <div class="controller-card tj-section">
       <h3 class="tj-subtitle">Job details</h3>
       <dl class="tj-details">
-        @if (current.detail.contactName || current.detail.contactPhone) {
+        @if (current.detail.contactName && !current.detail.contactPhone) {
           <dt>Site contact</dt>
-          <dd>
-            {{ current.detail.contactName }}
-            @if (current.detail.contactPhone) {
-              <a [href]="'tel:' + current.detail.contactPhone">
-                {{ current.detail.contactPhone }}
-              </a>
-            }
-          </dd>
+          <dd>{{ current.detail.contactName }}</dd>
         }
         @if (current.detail.issueType) {
           <dt>Issue</dt>
@@ -164,6 +231,106 @@
         }
       </dl>
     </div>
+
+    @if (hasSiteNotes() || site()?.hasTicketFiles) {
+      <section class="controller-card tj-section" aria-labelledby="tj-site">
+        <h3 class="tj-subtitle" id="tj-site">About the site</h3>
+        @if (site(); as s) {
+          <dl class="tj-details">
+            @if (s.accessNotes) {
+              <dt>Getting in</dt>
+              <dd>{{ s.accessNotes }}</dd>
+            }
+            @if (s.dispatchSiteContact) {
+              <dt>Who to see</dt>
+              <dd>{{ s.dispatchSiteContact }}</dd>
+            }
+            @if (s.infrastructureType) {
+              <dt>Equipment</dt>
+              <dd>{{ s.infrastructureType }}</dd>
+            }
+            @if (s.inventoryNotes) {
+              <dt>On site already</dt>
+              <dd>{{ s.inventoryNotes }}</dd>
+            }
+            @if (s.additionalNotes) {
+              <dt>Other notes</dt>
+              <dd>{{ s.additionalNotes }}</dd>
+            }
+          </dl>
+          @if (s.hasTicketFiles) {
+            <div class="tj-files">
+              @if (files(); as list) {
+                @if (list.length === 0) {
+                  <p class="tj-hint">The ticket has no files.</p>
+                } @else {
+                  <ul class="tj-file-list">
+                    @for (file of list; track file.url) {
+                      <li>
+                        <a [href]="file.url" target="_blank" rel="noopener">{{
+                          file.name ?? 'File'
+                        }}</a>
+                        <span class="tj-why">{{ fileSize(file.size) }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
+              } @else {
+                <button
+                  type="button"
+                  class="controller-btn controller-btn-secondary"
+                  [disabled]="filesState() === 'loading'"
+                  (click)="loadFiles()"
+                >
+                  {{ filesState() === 'loading' ? 'Loading…' : "Show the ticket's files" }}
+                </button>
+                @if (filesState() === 'error') {
+                  <p class="tj-error" role="alert">
+                    Couldn't get the ticket's files. Check your connection and try again.
+                  </p>
+                }
+              }
+            </div>
+          }
+        }
+      </section>
+    }
+
+    @if (site()?.previousVisits?.length) {
+      <section class="controller-card tj-section" aria-labelledby="tj-visits">
+        <h3 class="tj-subtitle" id="tj-visits">Earlier visits here</h3>
+        <ul class="tj-visits">
+          @for (visit of site()!.previousVisits; track $index) {
+            <li>
+              <details class="tj-visit">
+                <summary>
+                  <strong>{{ visit.visitedAt | date: 'd MMM y' }}</strong>
+                  · {{ visit.byYou ? 'You' : visit.technicianName }} ·
+                  {{ labels[visit.status] }}
+                </summary>
+                <dl class="tj-details">
+                  @if (visit.resolutionNotes) {
+                    <dt>What was done</dt>
+                    <dd>{{ visit.resolutionNotes }}</dd>
+                  }
+                  @if (visit.rootCause) {
+                    <dt>Cause</dt>
+                    <dd>{{ visit.rootCause }}</dd>
+                  }
+                  @if (visit.recommendations) {
+                    <dt>Recommendations</dt>
+                    <dd>{{ visit.recommendations }}</dd>
+                  }
+                  @if (!visit.resolutionNotes && !visit.rootCause && !visit.recommendations) {
+                    <dd>No report notes.</dd>
+                  }
+                </dl>
+              </details>
+            </li>
+          }
+        </ul>
+      </section>
+    }
 
     @if (current.detail.resolutionNotes) {
       <div class="controller-card tj-section">

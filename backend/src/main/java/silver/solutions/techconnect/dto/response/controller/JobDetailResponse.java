@@ -69,6 +69,14 @@ public record JobDetailResponse(
             Integer routeDriveMinutes) {
     }
 
+    /** The same, without the site contact: for a technician once the job is no longer theirs to work. */
+    public JobDetailResponse withoutContact() {
+        return new JobDetailResponse(job, null, null, siteLatitude, siteLongitude, issueType,
+                description, jobType, notesForTechnician, resolutionNotes, rootCause, recommendations,
+                labourHours, parts, closingNotes, closedByName, history, canClose, photos, signOff,
+                travel);
+    }
+
     public record Part(String name, int quantity, String serialNumber) {
     }
 

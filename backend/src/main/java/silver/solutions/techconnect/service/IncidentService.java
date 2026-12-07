@@ -12,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import silver.solutions.techconnect.dto.request.controller.CreateIncidentRequest;
+import silver.solutions.techconnect.dto.request.controller.UpdateSiteNotesRequest;
 import silver.solutions.techconnect.dto.response.controller.IncidentKpiResponse;
 import silver.solutions.techconnect.dto.response.controller.IncidentProgressResponse;
 import silver.solutions.techconnect.dto.response.controller.IncidentResponse;
@@ -119,6 +120,7 @@ public class IncidentService {
         incident.setPriority(request.priority());
         incident.setDescription(clean(request.description()));
         incident.setAdditionalNotes(clean(request.additionalNotes()));
+        incident.setAccessNotes(clean(request.accessNotes()));
         incident.setSla(slaHours + (slaHours == 1 ? " hr" : " hrs"));
         incident.setSlaDueAt(incident.getCreatedAt().plus(Duration.ofHours(slaHours)));
         incident.setStatus(IncidentStatus.NEW);
@@ -140,6 +142,20 @@ public class IncidentService {
 
     private static String clean(String value) {
         return Strings.blankToNull(Strings.cleanText(value));
+    }
+
+    /**
+     * The site notes technicians see on the job (#87): access, infrastructure and inventory. Kept
+     * on a closed incident too, so the next visit to the site starts from them.
+     */
+    @Transactional
+    public IncidentResponse updateSiteNotes(UUID id, UpdateSiteNotesRequest request) {
+        Incident incident = require(id);
+        incident.setAccessNotes(clean(request.accessNotes()));
+        incident.setInfrastructureType(clean(request.infrastructureType()));
+        incident.setInventoryNotes(clean(request.inventoryNotes()));
+        incidents.save(incident);
+        return get(id);
     }
 
     @Transactional(readOnly = true)

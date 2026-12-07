@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, catchError, of, tap, throwError } from 'rxjs';
 
 import { JobStatus, JobSummary, PageResponse, PhotoPhase } from '../controller/controller.models';
 import {
@@ -11,7 +11,17 @@ import {
   MyAvailability,
   MyJob,
   PushConfig,
+  TicketFile,
 } from './technician.models';
+import { OfflineCache } from './offline/offline-cache';
+
+/** The header that makes an action safe to send twice (#88): a repeat is done only once. */
+export const IDEMPOTENCY_KEY = 'Idempotency-Key';
+
+/** No answer at all: offline, or the server couldn't be reached. */
+export function isUnreachable(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 0;
+}
 
 /**
  * Client for the TECHNICIAN-only `/api/v1/technician` endpoints. Every call is about the
@@ -20,6 +30,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class TechnicianApiService {
   private readonly http = inject(HttpClient);
+  private readonly cache = inject(OfflineCache);
 
   availability(): Observable<MyAvailability> {
     return this.http.get<MyAvailability>('/v1/technician/availability');
@@ -51,7 +62,7 @@ export class TechnicianApiService {
 
   /** Everything in hand, then the most recent finished ones. */
   myJobs(): Observable<JobSummary[]> {
-    return this.http.get<JobSummary[]>('/v1/technician/jobs');
+    return this.readThrough('jobs', this.http.get<JobSummary[]>('/v1/technician/jobs'));
   }
 
   /** Finished jobs (submitted or closed), newest first, a page at a time. */
@@ -62,7 +73,12 @@ export class TechnicianApiService {
   }
 
   myJob(jobId: string): Observable<MyJob> {
-    return this.http.get<MyJob>(`/v1/technician/jobs/${jobId}`);
+    return this.readThrough(`job:${jobId}`, this.http.get<MyJob>(`/v1/technician/jobs/${jobId}`));
+  }
+
+  /** The files on the job's Freshdesk ticket (#87). Their links expire: fetch, then open. */
+  ticketFiles(jobId: string): Observable<TicketFile[]> {
+    return this.http.get<TicketFile[]>(`/v1/technician/jobs/${jobId}/ticket-files`);
   }
 
   /**
@@ -74,22 +90,33 @@ export class TechnicianApiService {
     status: JobStatus,
     reason?: string,
     at?: Coordinates | null,
+    sent?: { readonly key: string; readonly occurredAt?: string },
   ): Observable<MyJob> {
-    return this.http.put<MyJob>(`/v1/technician/jobs/${jobId}/status`, {
-      status,
-      reason,
-      latitude: at?.latitude ?? null,
-      longitude: at?.longitude ?? null,
-    });
+    return this.http
+      .put<MyJob>(
+        `/v1/technician/jobs/${jobId}/status`,
+        {
+          status,
+          reason,
+          latitude: at?.latitude ?? null,
+          longitude: at?.longitude ?? null,
+          ...(sent?.occurredAt ? { occurredAt: sent.occurredAt } : {}),
+        },
+        sent ? { headers: { [IDEMPOTENCY_KEY]: sent.key } } : {},
+      )
+      .pipe(tap((job) => this.remember(job)));
   }
 
   /** A before or after photo for the job card. 409 if it's too early, or there are enough. */
-  addPhoto(jobId: string, phase: PhotoPhase, photo: Blob): Observable<MyJob> {
+  addPhoto(jobId: string, phase: PhotoPhase, photo: Blob, key?: string): Observable<MyJob> {
     const form = new FormData();
     form.append('file', photo, phase === 'BEFORE' ? 'before.jpg' : 'after.jpg');
-    return this.http.post<MyJob>(`/v1/technician/jobs/${jobId}/photos`, form, {
-      params: { phase },
-    });
+    return this.http
+      .post<MyJob>(`/v1/technician/jobs/${jobId}/photos`, form, {
+        params: { phase },
+        ...(key ? { headers: { [IDEMPOTENCY_KEY]: key } } : {}),
+      })
+      .pipe(tap((job) => this.remember(job)));
   }
 
   /** Until the card is submitted. */
@@ -111,7 +138,36 @@ export class TechnicianApiService {
   }
 
   /** Locks the job for the controller's review. 409 unless the work is complete. */
-  submitReport(jobId: string, report: JobReport): Observable<MyJob> {
-    return this.http.post<MyJob>(`/v1/technician/jobs/${jobId}/submit`, report);
+  submitReport(jobId: string, report: JobReport, key?: string): Observable<MyJob> {
+    return this.http
+      .post<MyJob>(
+        `/v1/technician/jobs/${jobId}/submit`,
+        report,
+        key ? { headers: { [IDEMPOTENCY_KEY]: key } } : {},
+      )
+      .pipe(tap((job) => this.remember(job)));
+  }
+
+  /** The last copy of a job this phone saw, for when there is no signal (#88). */
+  lastSeen(jobId: string): MyJob | null {
+    return this.cache.get<MyJob>(`job:${jobId}`);
+  }
+
+  private remember(job: MyJob): void {
+    this.cache.set(`job:${job.detail.job.id}`, job);
+  }
+
+  /**
+   * Keeps the last good answer, and gives it back when the phone can't reach the server, so the
+   * job list and an open job can still be read without signal.
+   */
+  private readThrough<T>(key: string, request: Observable<T>): Observable<T> {
+    return request.pipe(
+      tap((value) => this.cache.set(key, value)),
+      catchError((error: unknown) => {
+        const cached = isUnreachable(error) ? this.cache.get<T>(key) : null;
+        return cached !== null ? of(cached) : throwError(() => error);
+      }),
+    );
   }
 }

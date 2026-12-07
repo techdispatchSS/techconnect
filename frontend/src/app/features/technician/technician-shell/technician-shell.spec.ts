@@ -68,7 +68,7 @@ describe('TechnicianShell', () => {
     const fixture = setup();
 
     fixture.componentInstance.logout();
-    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(logout).toHaveBeenCalled();
   });

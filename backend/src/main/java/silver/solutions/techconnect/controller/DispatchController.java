@@ -34,7 +34,7 @@ public class DispatchController {
         this.dispatchService = dispatchService;
     }
 
-    /** Ranked by skill match, availability and proximity — see {@code DispatchMapper}. */
+    /** Ranked by skill match, availability, track record and distance — see {@code TechnicianScore}. */
     @GetMapping("/incidents/{id}/technicians")
     public List<TechnicianCandidateResponse> recommend(
             @PathVariable UUID id,

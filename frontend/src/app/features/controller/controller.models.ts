@@ -98,14 +98,26 @@ export interface IncidentListFilters {
 export interface TechnicianCandidate {
   id: string;
   name: string;
+  /** Out of 100: the four parts of scoreBreakdown added up. */
   score: number;
+  scoreBreakdown: ScoreBreakdown;
   distanceKm: number | null;
   latitude: number | null;
   longitude: number | null;
   matchedSkills: number;
   totalRequiredSkills: number;
   completedJobCount: number;
+  /** Share of settled offers accepted over the last 90 days; null until there are enough. */
+  acceptRatePercent: number | null;
   status: TechnicianAvailability;
+}
+
+/** Skills (up to 40), availability (35), track record (15) and distance (10). */
+export interface ScoreBreakdown {
+  skills: number;
+  availability: number;
+  trackRecord: number;
+  distance: number;
 }
 
 export interface CreateDispatchRequest {

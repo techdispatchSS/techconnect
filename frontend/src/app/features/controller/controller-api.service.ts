@@ -160,6 +160,16 @@ export class ControllerApiService {
     return this.http.post<JobDetail>(`v1/controller/jobs/${id}/close`, { closingNotes });
   }
 
+  /** Takes a job off its technician (#93), to send it to someone else or back to the queue. */
+  withdrawJob(id: string, reason: string, reassign: boolean): Observable<JobDetail> {
+    return this.http.post<JobDetail>(`v1/controller/jobs/${id}/withdraw`, { reason, reassign });
+  }
+
+  /** A short note to the technician working the job (#93). */
+  sendTechnicianNote(id: string, message: string): Observable<void> {
+    return this.http.post<void>(`v1/controller/jobs/${id}/notes`, { message });
+  }
+
   /** Demo only: moves a job on as the technician who holds it. */
   simulateJobStatus(id: string, status: JobStatus, reason: string | null): Observable<JobDetail> {
     return this.http.post<JobDetail>(`v1/controller/simulation/jobs/${id}/status`, {

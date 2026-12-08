@@ -25,6 +25,7 @@ import silver.solutions.techconnect.entity.Incident;
 import silver.solutions.techconnect.entity.IncidentEventType;
 import silver.solutions.techconnect.entity.IncidentPriority;
 import silver.solutions.techconnect.entity.IncidentStatus;
+import silver.solutions.techconnect.entity.TechnicianAlertType;
 import silver.solutions.techconnect.entity.User;
 import silver.solutions.techconnect.exception.ApiException;
 import silver.solutions.techconnect.mapper.IncidentMapper;
@@ -50,6 +51,7 @@ public class IncidentService {
     private final IncidentMapper incidentMapper;
     private final JobRepository jobs;
     private final IncidentEventService events;
+    private final TechnicianAlertService alerts;
 
     public IncidentService(
             IncidentRepository incidents,
@@ -58,7 +60,8 @@ public class IncidentService {
             UserRepository users,
             IncidentMapper incidentMapper,
             JobRepository jobs,
-            IncidentEventService events) {
+            IncidentEventService events,
+            TechnicianAlertService alerts) {
         this.incidents = incidents;
         this.dispatches = dispatches;
         this.dispatchResponses = dispatchResponses;
@@ -66,6 +69,7 @@ public class IncidentService {
         this.incidentMapper = incidentMapper;
         this.jobs = jobs;
         this.events = events;
+        this.alerts = alerts;
     }
 
     @Transactional(readOnly = true)
@@ -155,6 +159,14 @@ public class IncidentService {
         incident.setInfrastructureType(clean(request.infrastructureType()));
         incident.setInventoryNotes(clean(request.inventoryNotes()));
         incidents.save(incident);
+        // The technician on the job is told (#93): they may be on the way already.
+        jobs.findByIncidentIdOrderByCreatedAtDesc(id).stream()
+                .filter(job -> JobService.Stage.ACTIVE.statuses().contains(job.getStatus()))
+                .forEach(job -> alerts.raise(new TechnicianAlertService.Alert(
+                        job.getTechnicianId(), TechnicianAlertType.JOB_CHANGED, "Job details changed",
+                        JobService.jobName(incident) + ": the controller updated the site notes"
+                                + " (access, infrastructure, inventory). Check them before you go in.",
+                        job.getId(), null, null)));
         return get(id);
     }
 
@@ -196,7 +208,7 @@ public class IncidentService {
     public IncidentKpiResponse kpis() {
         return new IncidentKpiResponse(
                 incidents.countByStatus(IncidentStatus.NEW),
-                incidents.countUnassigned(IncidentStatus.CLOSED, DispatchStatus.EXPIRED),
+                incidents.countUnassigned(IncidentStatus.CLOSED, DispatchStatus.EXPIRED, DispatchStatus.WITHDRAWN),
                 incidents.countByStatus(IncidentStatus.IN_PROGRESS),
                 incidents.countOverdue(IncidentStatus.CLOSED, IncidentStatus.OVERDUE, Instant.now()));
     }

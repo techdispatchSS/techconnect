@@ -1,17 +1,20 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, of, tap, throwError } from 'rxjs';
+import { Observable, catchError, map, of, tap, throwError } from 'rxjs';
 
 import { JobStatus, JobSummary, PageResponse, PhotoPhase } from '../controller/controller.models';
 import {
   Coordinates,
   DispatchAnswer,
   DispatchOffer,
+  DocumentUpload,
   JobReport,
   MyAvailability,
   MyJob,
   MyWeek,
   PushConfig,
+  TechnicianAlerts,
+  TechnicianDocument,
   TicketFile,
 } from './technician.models';
 import { OfflineCache } from './offline/offline-cache';
@@ -142,6 +145,68 @@ export class TechnicianApiService {
 
   unregisterPushDevice(token: string): Observable<void> {
     return this.http.post<void>('/v1/technician/push/devices/unregister', { token });
+  }
+
+  /** Their recent alerts and unread count (#93). */
+  alerts(): Observable<TechnicianAlerts> {
+    return this.http.get<TechnicianAlerts>('/v1/technician/alerts');
+  }
+
+  markAlertRead(alertId: string): Observable<TechnicianAlerts> {
+    return this.http.post<TechnicianAlerts>(`/v1/technician/alerts/${alertId}/read`, null);
+  }
+
+  markAllAlertsRead(): Observable<TechnicianAlerts> {
+    return this.http.post<TechnicianAlerts>('/v1/technician/alerts/read', null);
+  }
+
+  /** Their current documents (#92), expired and expiring first. */
+  documents(): Observable<TechnicianDocument[]> {
+    return this.http.get<TechnicianDocument[]>('/v1/technician/documents');
+  }
+
+  /** Adds a document, or a renewal of one. The server checks the file like an application's. */
+  uploadDocument(
+    upload: DocumentUpload,
+    file: Blob,
+    filename: string,
+  ): Observable<TechnicianDocument> {
+    const form = new FormData();
+    form.append('file', file, filename);
+    form.append('kind', upload.kind);
+    form.append('title', upload.title);
+    if (upload.manufacturer) {
+      form.append('manufacturer', upload.manufacturer);
+    }
+    if (upload.expiresOn) {
+      form.append('expiresOn', upload.expiresOn);
+    }
+    if (upload.renews) {
+      form.append(
+        upload.renews.source === 'APPLICATION' ? 'replacesApplicationDocumentId' : 'replacesId',
+        upload.renews.id,
+      );
+    }
+    return this.http.post<TechnicianDocument>('/v1/technician/documents', form);
+  }
+
+  /** Downloads one of their documents: the server only ever sends them as attachments. */
+  downloadDocument(document: TechnicianDocument): Observable<void> {
+    return this.http
+      .get(`/v1/technician/documents/${document.source}/${document.id}/file`, {
+        responseType: 'blob',
+      })
+      .pipe(
+        map((blob) => {
+          const url = URL.createObjectURL(blob);
+          const link = window.document.createElement('a');
+          link.href = url;
+          link.download = document.filename;
+          link.rel = 'noopener';
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        }),
+      );
   }
 
   /** Locks the job for the controller's review. 409 unless the work is complete. */

@@ -69,7 +69,8 @@ public final class IncidentSpecifications {
                 var dispatchRoot = subquery.from(Dispatch.class);
                 subquery.select(dispatchRoot.get("incidentId"))
                         .where(cb.equal(dispatchRoot.get("incidentId"), root.get("id")),
-                                cb.notEqual(dispatchRoot.get("status"), DispatchStatus.EXPIRED));
+                                cb.notEqual(dispatchRoot.get("status"), DispatchStatus.EXPIRED),
+                                cb.notEqual(dispatchRoot.get("status"), DispatchStatus.WITHDRAWN));
                 predicates.add(cb.not(cb.exists(subquery)));
             }
 

@@ -1,0 +1,142 @@
+<div class="md">
+  <p class="md-intro">
+    Your ID, certificates and qualifications. Add a new certification, or renew one before it
+    expires: you'll be reminded 30 days and 7 days before.
+  </p>
+
+  @if (adding()) {
+    <form class="controller-card md-form" (ngSubmit)="save()" [formGroup]="form">
+      <h6 class="md-form-title">
+        @if (renewing(); as old) {
+          Renew {{ old.title }}
+        } @else {
+          Add a document
+        }
+      </h6>
+      <label class="controller-field">
+        <span>What it is</span>
+        <select id="md-kind" class="controller-input" formControlName="kind">
+          @for (kind of kinds; track kind) {
+            <option [value]="kind">{{ kindLabels[kind] }}</option>
+          }
+        </select>
+      </label>
+      <label class="controller-field">
+        <span>Name</span>
+        <input
+          id="md-title"
+          class="controller-input"
+          formControlName="title"
+          maxlength="255"
+          placeholder="Hikvision certified installer"
+        />
+      </label>
+      @if (form.controls.kind.value === 'CERTIFICATE') {
+        <label class="controller-field">
+          <span>Manufacturer (for an OEM certification)</span>
+          <input
+            id="md-manufacturer"
+            class="controller-input"
+            formControlName="manufacturer"
+            maxlength="255"
+            placeholder="Hikvision, Cisco, Paxton…"
+          />
+        </label>
+      }
+      <label class="controller-field">
+        <span>Expires on (leave empty if it doesn't)</span>
+        <input id="md-expires" class="controller-input" type="date" formControlName="expiresOn" />
+      </label>
+      <label class="controller-field">
+        <span>File (PDF or photo)</span>
+        <input
+          id="md-file"
+          class="controller-input"
+          type="file"
+          accept="application/pdf,image/jpeg,image/png"
+          (change)="chooseFile($event)"
+        />
+      </label>
+      @if (error(); as message) {
+        <p class="md-error" role="alert">{{ message }}</p>
+      }
+      <div class="md-actions">
+        <button type="submit" class="controller-btn controller-btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Uploading…' : 'Upload' }}
+        </button>
+        <button type="button" class="controller-btn controller-btn-secondary" (click)="cancel()">
+          Cancel
+        </button>
+      </div>
+    </form>
+  } @else {
+    <div>
+      <button type="button" class="controller-btn controller-btn-primary" (click)="startNew()">
+        Add a document
+      </button>
+    </div>
+  }
+
+  @if (downloadError(); as message) {
+    <p class="md-error" role="alert">{{ message }}</p>
+  }
+
+  @if (documents(); as list) {
+    @if (list.length === 0) {
+      <div class="controller-card"><p class="md-text">No documents yet.</p></div>
+    }
+    <ul class="md-list">
+      @for (d of list; track d.source + d.id) {
+        <li [class]="'controller-card md-item md-item--' + d.state.toLowerCase()">
+          <div class="md-item-main">
+            <span class="md-item-title">{{ d.title }}</span>
+            <span class="md-item-kind"
+              >{{ kindLabels[d.kind] }}
+              @if (d.manufacturer) {
+                · {{ d.manufacturer }}
+              }
+              @if (d.source === 'APPLICATION') {
+                · from your application
+              }
+            </span>
+            <span class="md-item-expiry">
+              @if (d.expiresOn && d.daysLeft !== null) {
+                {{ d.state === 'EXPIRED' ? 'Expired' : 'Expires' }}
+                {{ d.expiresOn | date: 'd MMM yyyy' }} · {{ expiryLabel(d.daysLeft) }}
+              } @else {
+                No expiry date
+              }
+            </span>
+          </div>
+          <div class="md-item-actions">
+            <button
+              type="button"
+              class="controller-btn controller-btn-secondary"
+              (click)="download(d)"
+            >
+              Download
+            </button>
+            <button
+              type="button"
+              class="controller-btn"
+              [class.controller-btn-primary]="d.state === 'EXPIRED' || d.state === 'EXPIRING'"
+              [class.controller-btn-secondary]="d.state !== 'EXPIRED' && d.state !== 'EXPIRING'"
+              (click)="startRenewal(d)"
+            >
+              Upload renewal
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  } @else if (loadFailed()) {
+    <div class="controller-card">
+      <p class="md-text">Couldn't load your documents.</p>
+      <button type="button" class="controller-btn controller-btn-secondary" (click)="load()">
+        Try again
+      </button>
+    </div>
+  } @else {
+    <p class="md-text">Loading your documents…</p>
+  }
+</div>

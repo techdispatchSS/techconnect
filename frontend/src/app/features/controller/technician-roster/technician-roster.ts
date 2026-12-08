@@ -13,6 +13,7 @@ import {
   TechnicianAvailability,
   TechnicianRosterEntry,
 } from '../controller.models';
+import { ExpiringDocuments } from '../../../shared/expiring-documents/expiring-documents';
 
 const PAGE_SIZE = 20;
 const REFRESH_INTERVAL_MS = 30_000;
@@ -30,7 +31,7 @@ const AVAILABILITY_LABELS: Record<TechnicianAvailability, string> = {
  */
 @Component({
   selector: 'app-technician-roster',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe, Skeleton],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, ExpiringDocuments, Skeleton],
   templateUrl: './technician-roster.html',
   styleUrl: './technician-roster.scss',
 })

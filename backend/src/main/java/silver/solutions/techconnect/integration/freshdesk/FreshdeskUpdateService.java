@@ -108,6 +108,10 @@ public class FreshdeskUpdateService {
             case COMPLETE -> record(incident, Event.JOB_PROGRESS, Action.NOTE,
                     who + " finished the work on site. Report to follow.");
             case SUBMITTED -> record(incident, Event.REPORT_SUBMITTED, Action.NOTE, report(job, who));
+            case CANCELLED -> record(incident, Event.JOB_PROGRESS, Action.NOTE,
+                    users.findById(job.getTechnicianId()).map(User::getName).orElse("The technician")
+                            + " was taken off the job in TechConnect" + (reason == null ? "." : ": " + reason)
+                            + " It will be sent out again.");
             case CLOSED -> {
                 List<String> lines = new ArrayList<>();
                 if (job.getReturnVisitReason() != null) {

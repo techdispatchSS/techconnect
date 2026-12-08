@@ -86,6 +86,59 @@
           <span>My week</span>
         </span>
       </a>
+      <a
+        routerLink="/jobs/alerts"
+        class="controller-shell-nav-item"
+        [class.controller-shell-nav-item--active]="section() === 'alerts'"
+        [attr.aria-current]="section() === 'alerts' ? 'page' : null"
+        (click)="closeSidebarOnHandset()"
+      >
+        <span class="controller-shell-nav-item-main">
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z" />
+            <path d="M10 20.5a2 2 0 0 0 4 0" />
+          </svg>
+          <span>Alerts</span>
+        </span>
+        @if (unreadAlerts() > 0) {
+          <span
+            class="controller-shell-nav-item-count"
+            [attr.aria-label]="unreadAlerts() + ' unread'"
+            >{{ unreadAlerts() }}</span
+          >
+        }
+      </a>
+      <a
+        routerLink="/jobs/documents"
+        class="controller-shell-nav-item"
+        [class.controller-shell-nav-item--active]="section() === 'documents'"
+        [attr.aria-current]="section() === 'documents' ? 'page' : null"
+        (click)="closeSidebarOnHandset()"
+      >
+        <span class="controller-shell-nav-item-main">
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path d="M7 3.5h7l4 4V20.5H7Z" />
+            <path d="M14 3.5V8h4M9.5 12.5h6M9.5 16h6" />
+          </svg>
+          <span>My documents</span>
+        </span>
+      </a>
     </nav>
 
     <button

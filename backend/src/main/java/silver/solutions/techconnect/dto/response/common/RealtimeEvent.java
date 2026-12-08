@@ -11,6 +11,8 @@ public record RealtimeEvent(Type type, UUID incidentId, UUID dispatchId, UUID jo
 
     public enum Type {
         DISPATCH_CHANGED,
-        JOB_CHANGED
+        JOB_CHANGED,
+        /** The technician has a new alert (#93): their unread count changed. Sent to them alone. */
+        ALERT
     }
 }

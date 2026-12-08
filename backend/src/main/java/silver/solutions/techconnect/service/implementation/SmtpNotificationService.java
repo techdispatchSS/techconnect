@@ -5,6 +5,7 @@ import jakarta.mail.internet.MimeMessage;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -237,6 +238,20 @@ public class SmtpNotificationService implements NotificationService {
                 .withNote("You'll be asked to sign in to TechConnect.");
 
         send(technician, subject, content);
+    }
+
+    @Override
+    public void sendDocumentExpiring(User technician, String documentTitle, LocalDate expiresOn, long daysLeft) {
+        String when = daysLeft == 0 ? "today" : daysLeft == 1 ? "tomorrow" : "in " + daysLeft + " days";
+        send(technician, "Your " + documentTitle + " expires " + when,
+                EmailContent.simple(hi(technician.getName()), List.of(
+                                "Your " + documentTitle + " expires on "
+                                        + expiresOn.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH))
+                                        + ".",
+                                "Upload the renewed document in the TechConnect app, under My documents,"
+                                        + " so you can keep being sent jobs that need it."))
+                        .withButtons(Button.primary("Open My documents", page("/jobs/documents")))
+                        .withNote("You'll be asked to sign in to TechConnect."));
     }
 
     // ------------------------------------------------------------------ helpers

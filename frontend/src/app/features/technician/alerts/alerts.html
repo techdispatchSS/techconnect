@@ -1,0 +1,64 @@
+<div class="ta">
+  @if (inbox.state(); as state) {
+    <div class="ta-head">
+      <p class="ta-summary">
+        @if (state.unread > 0) {
+          {{ state.unread }} unread
+        } @else {
+          All read
+        }
+      </p>
+      @if (state.unread > 0) {
+        <button
+          type="button"
+          class="controller-btn controller-btn-secondary"
+          (click)="inbox.markAllRead()"
+        >
+          Mark all read
+        </button>
+      }
+    </div>
+
+    @if (state.alerts.length === 0) {
+      <div class="controller-card ta-empty">
+        <p>
+          No alerts yet. You'll be told here when a job of yours changes or the controller sends you
+          a note.
+        </p>
+      </div>
+    } @else {
+      <ul class="ta-list">
+        @for (alert of state.alerts; track alert.id) {
+          <li>
+            <button
+              type="button"
+              class="controller-card ta-item"
+              [class.ta-item--unread]="!alert.read"
+              [class.ta-item--warn]="
+                alert.type === 'JOB_CANCELLED' || alert.type === 'JOB_REASSIGNED'
+              "
+              [attr.aria-label]="alert.title + (alert.read ? '' : ', unread')"
+              (click)="open(alert)"
+            >
+              <span class="ta-item-top">
+                <span class="ta-type">{{ typeLabels[alert.type] }}</span>
+                <span class="ta-when">{{ alert.createdAt | date: 'd MMM, HH:mm' }}</span>
+              </span>
+              <span class="ta-title">{{ alert.title }}</span>
+              @if (alert.body) {
+                <span class="ta-body">{{ alert.body }}</span>
+              }
+              @if (opens(alert)) {
+                <span class="ta-open"
+                  >{{ alert.jobId ? 'Open the job' : 'Open My documents' }} →</span
+                >
+              }
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  } @else {
+    <p class="ta-summary">Loading alerts…</p>
+  }
+</div>

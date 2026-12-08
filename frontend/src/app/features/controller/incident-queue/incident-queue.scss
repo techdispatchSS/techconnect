@@ -361,7 +361,8 @@
   color: var(--controller-color-emphasis);
 }
 .iq-dispatch-chip--expired,
-.iq-dispatch-chip--declined {
+.iq-dispatch-chip--declined,
+.iq-dispatch-chip--withdrawn {
   border-style: dashed;
   color: var(--controller-color-accent-text);
 }

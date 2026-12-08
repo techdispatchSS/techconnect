@@ -27,6 +27,7 @@ import silver.solutions.techconnect.dto.response.controller.JobCountsResponse;
 import silver.solutions.techconnect.dto.response.controller.JobDetailResponse;
 import silver.solutions.techconnect.dto.response.controller.JobSummaryResponse;
 import silver.solutions.techconnect.entity.Dispatch;
+import silver.solutions.techconnect.entity.DispatchStatus;
 import silver.solutions.techconnect.entity.Incident;
 import silver.solutions.techconnect.entity.IncidentEventType;
 import silver.solutions.techconnect.entity.IncidentStatus;
@@ -36,6 +37,7 @@ import silver.solutions.techconnect.entity.JobPhoto;
 import silver.solutions.techconnect.entity.JobStatusHistory;
 import silver.solutions.techconnect.entity.PartUsed;
 import silver.solutions.techconnect.entity.PhotoPhase;
+import silver.solutions.techconnect.entity.TechnicianAlertType;
 import silver.solutions.techconnect.entity.TechnicianProfile;
 import silver.solutions.techconnect.entity.TechnicianStatus;
 import silver.solutions.techconnect.entity.User;
@@ -79,7 +81,8 @@ public class JobService {
                 JobStatus.ON_HOLD, JobStatus.WORK_RESUMED, JobStatus.COMPLETE)),
         /** Report submitted; waiting for the controller to review and close it. */
         REVIEW(EnumSet.of(JobStatus.SUBMITTED)),
-        CLOSED(EnumSet.of(JobStatus.CLOSED));
+        /** Closed after review, or taken off the technician before it was finished (#93). */
+        CLOSED(EnumSet.of(JobStatus.CLOSED, JobStatus.CANCELLED));
 
         private final Set<JobStatus> statuses;
 
@@ -122,6 +125,7 @@ public class JobService {
     private final JobPhotoRepository photos;
     private final JobProofService proof;
     private final RouteEstimator routes;
+    private final TechnicianAlertService alerts;
 
     /** A position older than this at accept is not where the technician set off from. */
     static final Duration FRESH_LOCATION = Duration.ofMinutes(30);
@@ -139,7 +143,8 @@ public class JobService {
             RealtimeEvents realtime,
             JobPhotoRepository photos,
             JobProofService proof,
-            RouteEstimator routes) {
+            RouteEstimator routes,
+            TechnicianAlertService alerts) {
         this.jobs = jobs;
         this.history = history;
         this.parts = parts;
@@ -153,6 +158,7 @@ public class JobService {
         this.photos = photos;
         this.proof = proof;
         this.routes = routes;
+        this.alerts = alerts;
     }
 
     // --- writes -------------------------------------------------------------------------------
@@ -385,6 +391,97 @@ public class JobService {
             }
         });
         return job;
+    }
+
+    /**
+     * Takes a job off its technician before it is reported (#93), to send it to someone else
+     * ({@code reassign}) or back to the queue. The job ends CANCELLED and its dispatch WITHDRAWN,
+     * so the incident is free to go out again, and the technician is told at once.
+     */
+    @Transactional
+    public Job withdraw(UUID jobId, UUID controllerId, String reason, boolean reassign) {
+        Job job = lock(jobId);
+        if (!Stage.ACTIVE.statuses().contains(job.getStatus())) {
+            throw ApiException.conflict(job.getStatus() == JobStatus.CANCELLED
+                    ? "This job has already been taken off the technician."
+                    : "Only a job still being worked can be taken off the technician. This one is "
+                            + label(job.getStatus()) + ".");
+        }
+        String why = Strings.blankToNull(Strings.cleanText(reason));
+        if (why == null) {
+            throw ApiException.badRequest("Say why the job is being taken off the technician.");
+        }
+        JobStatus from = job.getStatus();
+        job.setStatus(JobStatus.CANCELLED);
+        job.setCancelledAt(Instant.now());
+        job.setCancelledBy(controllerId);
+        jobs.save(job);
+        record(job, from, JobStatus.CANCELLED, why, controllerId);
+        freeTechnician(job);
+
+        dispatches.findById(job.getDispatchId()).ifPresent(dispatch -> {
+            dispatch.setStatus(DispatchStatus.WITHDRAWN);
+            dispatches.save(dispatch);
+            realtime.dispatchChanged(dispatch);
+        });
+
+        String technician = users.findById(job.getTechnicianId()).map(User::getName).orElse("the technician");
+        Incident incident = incidents.findByIdForUpdate(job.getIncidentId()).orElse(null);
+        if (incident != null) {
+            if (incident.getStatus() != IncidentStatus.CLOSED) {
+                // Back in the queue, unstaffed, until it is dispatched again.
+                incident.setStatus(IncidentStatus.NEW);
+                incidents.save(incident);
+            }
+            events.record(incident.getId(), IncidentEventType.JOB_WITHDRAWN, controllerId, job.getDispatchId(),
+                    Strings.truncate("Taken off " + technician + (reassign ? " to send to someone else" : "")
+                            + ": " + why, 500));
+        }
+
+        alerts.raise(new TechnicianAlertService.Alert(
+                job.getTechnicianId(),
+                reassign ? TechnicianAlertType.JOB_REASSIGNED : TechnicianAlertType.JOB_CANCELLED,
+                reassign ? "Job reassigned" : "Job cancelled",
+                jobName(incident) + (reassign
+                        ? " has been given to another technician. "
+                        : " has been cancelled. ")
+                        + "You don't need to go to it any more. Reason: " + why,
+                job.getId(), null, controllerId));
+        log.info("Job {} taken off technician {} by {} (reassign: {})",
+                job.getId(), job.getTechnicianId(), controllerId, reassign);
+        return job;
+    }
+
+    /**
+     * A short note from the controller to the technician working the job (#93): it reaches their
+     * phone and their alerts, and goes on the incident's event log.
+     */
+    @Transactional
+    public void sendNote(UUID jobId, UUID controllerId, String message) {
+        Job job = jobs.findById(jobId).orElseThrow(() -> ApiException.notFound("Job not found"));
+        if (!Stage.ACTIVE.statuses().contains(job.getStatus())) {
+            throw ApiException.conflict("The technician is no longer working on this job.");
+        }
+        String text = Strings.blankToNull(Strings.cleanText(message));
+        if (text == null) {
+            throw ApiException.badRequest("Write the note first.");
+        }
+        Incident incident = incidents.findById(job.getIncidentId()).orElse(null);
+        String from = users.findById(controllerId).map(User::getName).orElse("the controller");
+        String technician = users.findById(job.getTechnicianId()).map(User::getName).orElse("the technician");
+        alerts.raise(new TechnicianAlertService.Alert(
+                job.getTechnicianId(), TechnicianAlertType.CONTROLLER_NOTE,
+                "Note from " + from, jobName(incident) + ": " + text,
+                job.getId(), null, controllerId));
+        if (incident != null) {
+            events.record(incident.getId(), IncidentEventType.TECHNICIAN_NOTE_SENT, controllerId,
+                    job.getDispatchId(), Strings.truncate("Note to " + technician + ": " + text, 500));
+        }
+    }
+
+    /** "TC-1042 · Acme Retail", how an alert names a job. */
+    static String jobName(Incident incident) {
+        return incident == null ? "A job" : IncidentMapper.ticketRef(incident) + " · " + incident.getClientName();
     }
 
     // --- reads --------------------------------------------------------------------------------

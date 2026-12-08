@@ -84,6 +84,13 @@
   color: var(--controller-color-muted);
 }
 
+.tj-cancelled {
+  padding: 10px 12px;
+  border: 1px solid rgba(240, 130, 33, 0.55);
+  background: rgba(240, 130, 33, 0.1);
+  color: var(--controller-color-accent-text-soft);
+}
+
 .tj-section {
   display: flex;
   flex-direction: column;

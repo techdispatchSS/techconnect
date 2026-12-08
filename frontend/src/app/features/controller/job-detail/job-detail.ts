@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { filter, interval, merge } from 'rxjs';
 
 import { RealtimeService } from '../../../core/realtime/realtime.service';
@@ -33,6 +33,16 @@ import {
 const REFRESH_INTERVAL_MS = 10_000;
 
 /** What the demo strip can do for the technician from each status, in the order they would. */
+/** Statuses in which the technician is still working the job. */
+const ACTIVE: ReadonlySet<JobStatus> = new Set<JobStatus>([
+  'EN_ROUTE',
+  'ON_SITE',
+  'WORK_STARTED',
+  'ON_HOLD',
+  'WORK_RESUMED',
+  'COMPLETE',
+]);
+
 const DEMO_STEPS: Partial<Record<JobStatus, { to: JobStatus; label: string }>> = {
   EN_ROUTE: { to: 'ON_SITE', label: 'Arrive on site' },
   ON_SITE: { to: 'WORK_STARTED', label: 'Start work' },
@@ -62,6 +72,7 @@ export class JobDetailPage implements OnInit {
   private readonly realtime = inject(RealtimeService);
   private readonly freshdesk = inject(FreshdeskStatusService);
   private readonly counts = inject(JobCountsService);
+  private readonly router = inject(Router);
 
   private readonly jobId = this.route.snapshot.paramMap.get('jobId')!;
 
@@ -119,6 +130,33 @@ export class JobDetailPage implements OnInit {
     return status === 'WORK_STARTED' || status === 'WORK_RESUMED';
   });
   readonly isClosed = computed(() => this.job()?.status === 'CLOSED');
+  /** Taken off the technician (#93). */
+  readonly isCancelled = computed(() => this.job()?.status === 'CANCELLED');
+  /** Still being worked: the controller can send a note, or take the job off the technician. */
+  readonly isActive = computed(() => {
+    const status = this.job()?.status;
+    return !!status && ACTIVE.has(status);
+  });
+  /** Why it was taken off the technician: the reason on its last step. */
+  readonly cancelReason = computed(() => {
+    const history = this.detail()?.history ?? [];
+    return this.isCancelled() ? (history[history.length - 1]?.reason ?? null) : null;
+  });
+
+  readonly noteText = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.maxLength(500)],
+  });
+  readonly noteSending = signal(false);
+  readonly noteSent = signal(false);
+  readonly noteError = signal<string | null>(null);
+
+  readonly withdrawReason = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.maxLength(500)],
+  });
+  readonly withdrawing = signal(false);
+  readonly withdrawError = signal<string | null>(null);
   readonly photoGroups = computed(() => {
     const photos = this.detail()?.photos ?? [];
     return [
@@ -167,7 +205,7 @@ export class JobDetailPage implements OnInit {
       .subscribe(() => {
         // A closed job will not change; and a form being filled in must not be reset under the
         // controller, which a quiet refresh of the same values does not do.
-        if (!this.isClosed()) {
+        if (!this.isClosed() && !this.isCancelled()) {
           this.load();
         }
       });
@@ -189,6 +227,66 @@ export class JobDetailPage implements OnInit {
       error: (error: unknown) => {
         this.closing.set(false);
         this.closeError.set(serverMessage(error) ?? "Couldn't close this job. Try again.");
+        this.load();
+      },
+    });
+  }
+
+  /** Sends the technician on the job a short note, to their phone and their alerts (#93). */
+  sendNote(): void {
+    const message = this.noteText.value.trim();
+    if (this.noteSending() || this.noteText.invalid) {
+      return;
+    }
+    if (!message) {
+      this.noteError.set('Write the note first.');
+      return;
+    }
+    this.noteSending.set(true);
+    this.noteError.set(null);
+    this.noteSent.set(false);
+    this.api.sendTechnicianNote(this.jobId, message).subscribe({
+      next: () => {
+        this.noteSending.set(false);
+        this.noteSent.set(true);
+        this.noteText.reset();
+      },
+      error: (error: unknown) => {
+        this.noteSending.set(false);
+        this.noteError.set(serverMessage(error) ?? "Couldn't send the note. Try again.");
+      },
+    });
+  }
+
+  /**
+   * Takes the job off the technician (#93). To send it to someone else, the dispatch form opens
+   * straight after; otherwise the incident is back in the queue.
+   */
+  withdraw(reassign: boolean): void {
+    const reason = this.withdrawReason.value.trim();
+    if (this.withdrawing() || this.withdrawReason.invalid) {
+      return;
+    }
+    if (!reason) {
+      this.withdrawError.set('Say why the job is being taken off the technician.');
+      return;
+    }
+    this.withdrawing.set(true);
+    this.withdrawError.set(null);
+    this.api.withdrawJob(this.jobId, reason, reassign).subscribe({
+      next: (updated) => {
+        this.withdrawing.set(false);
+        this.detail.set(updated);
+        this.counts.refresh();
+        if (reassign) {
+          void this.router.navigate(['/incidents', 'dispatch', updated.job.incidentId]);
+        }
+      },
+      error: (error: unknown) => {
+        this.withdrawing.set(false);
+        this.withdrawError.set(
+          serverMessage(error) ?? "Couldn't take the job off the technician. Try again.",
+        );
         this.load();
       },
     });

@@ -43,16 +43,22 @@ public interface IncidentRepository
     @Query("select i from Incident i where i.id = :id")
     Optional<Incident> findByIdForUpdate(@Param("id") UUID id);
 
-    /** Not CLOSED, and with no dispatch that hasn't lapsed to EXPIRED — i.e. never staffed. */
+    /**
+     * Not CLOSED, and with no dispatch still standing — every one lapsed to EXPIRED or was
+     * WITHDRAWN from its technician (#93) — i.e. nobody is on it.
+     */
     @Query("""
             select count(i) from Incident i
             where i.status <> :closed
               and not exists (
                 select 1 from Dispatch d
-                where d.incidentId = i.id and d.status <> :expired
+                where d.incidentId = i.id and d.status <> :expired and d.status <> :withdrawn
               )
             """)
-    long countUnassigned(@Param("closed") IncidentStatus closed, @Param("expired") DispatchStatus expired);
+    long countUnassigned(
+            @Param("closed") IncidentStatus closed,
+            @Param("expired") DispatchStatus expired,
+            @Param("withdrawn") DispatchStatus withdrawn);
 
     /**
      * Past its SLA and still open. Computed from the clock rather than read from the

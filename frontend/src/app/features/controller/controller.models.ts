@@ -2,7 +2,8 @@
 export type IncidentPriority = 'HIGH' | 'MEDIUM' | 'LOW';
 export type IncidentStatus = 'NEW' | 'IN_PROGRESS' | 'ON_HOLD' | 'OVERDUE' | 'CLOSED';
 export type DispatchType = 'BROADCAST' | 'ASSIGN';
-export type DispatchLifecycleStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED';
+/** WITHDRAWN: accepted, then taken off the technician by a controller (#93). */
+export type DispatchLifecycleStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'WITHDRAWN';
 export type DispatchResponseStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'NO_RESPONSE';
 export type TechnicianAvailability = 'AVAILABLE' | 'ON_JOB' | 'OFFLINE';
 
@@ -207,7 +208,9 @@ export interface IncidentEvent {
     | 'DISPATCH_DECLINED'
     | 'DISPATCH_EXPIRED'
     | 'INCIDENT_CLOSED'
-    | 'RETURN_VISIT_REQUESTED';
+    | 'RETURN_VISIT_REQUESTED'
+    | 'JOB_WITHDRAWN'
+    | 'TECHNICIAN_NOTE_SENT';
   actorName: string | null;
   summary: string;
   at: string;
@@ -283,7 +286,9 @@ export type JobStatus =
   | 'WORK_RESUMED'
   | 'COMPLETE'
   | 'SUBMITTED'
-  | 'CLOSED';
+  | 'CLOSED'
+  /** Taken off the technician by a controller before it was reported (#93). */
+  | 'CANCELLED';
 
 /** A tab on the job screens: what is being worked, what awaits sign-off, what is finished. */
 export type JobStage = 'ACTIVE' | 'REVIEW' | 'CLOSED';
@@ -297,6 +302,7 @@ export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
   COMPLETE: 'Work complete',
   SUBMITTED: 'Report submitted',
   CLOSED: 'Closed',
+  CANCELLED: 'Taken off the technician',
 };
 
 export interface JobSummary {

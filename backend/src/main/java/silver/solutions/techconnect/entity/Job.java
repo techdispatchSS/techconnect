@@ -144,6 +144,13 @@ public class Job {
     @Column(name = "return_visit_notes")
     private String returnVisitNotes;
 
+    /** When a controller took the job off its technician (#93), and who. */
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Column(name = "cancelled_by")
+    private UUID cancelledBy;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 

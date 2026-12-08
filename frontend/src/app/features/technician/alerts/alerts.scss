@@ -1,0 +1,80 @@
+.ta {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 720px;
+}
+
+.ta-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ta-summary {
+  margin: 0;
+  color: var(--controller-color-muted);
+}
+
+.ta-empty p {
+  margin: 0;
+}
+
+.ta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+}
+
+.ta-item--unread {
+  border-left-color: var(--controller-color-accent);
+}
+
+.ta-item--warn .ta-type {
+  color: var(--controller-color-accent-text);
+}
+
+.ta-item-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--controller-color-muted);
+}
+
+.ta-title {
+  font-weight: 600;
+}
+
+.ta-item--unread .ta-title::after {
+  content: ' •';
+  color: var(--controller-color-accent);
+}
+
+.ta-body {
+  font-size: 13.5px;
+  white-space: pre-line;
+}
+
+.ta-open {
+  font-size: 12.5px;
+  color: var(--controller-color-accent-text);
+}

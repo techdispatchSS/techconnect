@@ -1,0 +1,85 @@
+.md {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 760px;
+}
+
+.md-intro,
+.md-text {
+  margin: 0;
+  color: var(--controller-color-muted);
+}
+
+.md-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.md-form-title {
+  margin: 0;
+  font-size: 11.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.md-actions,
+.md-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.md-error {
+  margin: 0;
+  color: var(--controller-color-accent-text);
+}
+
+.md-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-left: 2px solid transparent;
+}
+
+.md-item--expiring {
+  border-left-color: var(--controller-color-accent);
+}
+
+.md-item--expired {
+  border-left-color: #d9534f;
+}
+
+.md-item--expired .md-item-expiry {
+  color: #d9534f;
+  font-weight: 600;
+}
+
+.md-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.md-item-title {
+  font-weight: 600;
+}
+
+.md-item-kind,
+.md-item-expiry {
+  font-size: 13px;
+  color: var(--controller-color-muted);
+}

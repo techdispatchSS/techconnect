@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { RealtimeEvent, RealtimeService } from '../../../core/realtime/realtime.service';
 
@@ -104,6 +104,8 @@ describe('JobDetailPage', () => {
   let closeJob: ReturnType<typeof vi.fn>;
   let simulateJobStatus: ReturnType<typeof vi.fn>;
   let simulateJobReport: ReturnType<typeof vi.fn>;
+  let withdrawJob: ReturnType<typeof vi.fn>;
+  let sendTechnicianNote: ReturnType<typeof vi.fn>;
 
   async function setup(
     first: JobDetail,
@@ -124,6 +126,23 @@ describe('JobDetailPage', () => {
     );
     simulateJobStatus = vi.fn((_id: string, status: JobStatus) => of(detail(status)));
     simulateJobReport = vi.fn(() => of(detail('SUBMITTED')));
+    withdrawJob = vi.fn(() =>
+      of(
+        detail('CANCELLED', {
+          history: [
+            {
+              status: 'CANCELLED',
+              previousStatus: 'EN_ROUTE',
+              reason: 'Needs a fibre specialist',
+              changedById: 'c1',
+              changedByName: 'Corrie Controller',
+              changedAt: new Date().toISOString(),
+            },
+          ],
+        }),
+      ),
+    );
+    sendTechnicianNote = vi.fn(() => of(undefined));
 
     TestBed.configureTestingModule({
       providers: [
@@ -138,7 +157,14 @@ describe('JobDetailPage', () => {
         },
         {
           provide: ControllerApiService,
-          useValue: { getJob, closeJob, simulateJobStatus, simulateJobReport },
+          useValue: {
+            getJob,
+            closeJob,
+            simulateJobStatus,
+            simulateJobReport,
+            withdrawJob,
+            sendTechnicianNote,
+          },
         },
         {
           provide: FreshdeskStatusService,
@@ -361,6 +387,69 @@ describe('JobDetailPage', () => {
     it('go away once the report is in: the controller takes over', async () => {
       await setup(detail('SUBMITTED'), { simulation: true });
       expect(el.querySelector('.jd-sim')).toBeNull();
+    });
+  });
+
+  describe('while the technician is on the job (#93)', () => {
+    function type(selector: string, value: string): void {
+      const field = el.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+    }
+
+    it('sends the technician a note, and clears it once sent', async () => {
+      await setup(detail('EN_ROUTE'));
+
+      buttonNamed('Send note')!.click();
+      fixture.detectChanges();
+      expect(sendTechnicianNote).not.toHaveBeenCalled();
+      expect(el.textContent).toContain('Write the note first.');
+
+      type('#jd-note', '  Gate code is 4471. ');
+      buttonNamed('Send note')!.click();
+      fixture.detectChanges();
+
+      expect(sendTechnicianNote).toHaveBeenCalledWith('j1', 'Gate code is 4471.');
+      expect(el.textContent).toContain('Sent.');
+      expect(el.querySelector<HTMLTextAreaElement>('#jd-note')!.value).toBe('');
+    });
+
+    it('takes the job off the technician to send it to someone else', async () => {
+      await setup(detail('ON_SITE'));
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      buttonNamed('Send to someone else')!.click();
+      fixture.detectChanges();
+      expect(withdrawJob).not.toHaveBeenCalled();
+      expect(el.textContent).toContain('Say why the job is being taken off the technician.');
+
+      type('#jd-withdraw-reason', 'Needs a fibre specialist');
+      buttonNamed('Send to someone else')!.click();
+      fixture.detectChanges();
+
+      expect(withdrawJob).toHaveBeenCalledWith('j1', 'Needs a fibre specialist', true);
+      expect(navigate).toHaveBeenCalledWith(['/incidents', 'dispatch', 'i1']);
+      expect(el.textContent!.replace(/\s+/g, ' ')).toContain(
+        'Thandi Mokoena was taken off this job: Needs a fibre specialist',
+      );
+    });
+
+    it('can send the job back to the queue instead', async () => {
+      await setup(detail('WORK_STARTED'));
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+      type('#jd-withdraw-reason', 'Client cancelled');
+      buttonNamed('Back to the queue')!.click();
+      fixture.detectChanges();
+
+      expect(withdrawJob).toHaveBeenCalledWith('j1', 'Client cancelled', false);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('offers neither once the report is in', async () => {
+      await setup(detail('SUBMITTED'));
+      expect(buttonNamed('Send note')).toBeUndefined();
+      expect(buttonNamed('Back to the queue')).toBeUndefined();
     });
   });
 });

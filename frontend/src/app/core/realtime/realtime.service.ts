@@ -5,7 +5,7 @@ import { Observable, filter, share } from 'rxjs';
 import { UserRole } from '../auth/auth.models';
 import { AuthService } from '../auth/auth.service';
 
-export type RealtimeEventType = 'DISPATCH_CHANGED' | 'JOB_CHANGED';
+export type RealtimeEventType = 'DISPATCH_CHANGED' | 'JOB_CHANGED' | 'ALERT';
 
 /** A nudge that something changed. Only ids and a status: screens re-read the data over REST. */
 export interface RealtimeEvent {

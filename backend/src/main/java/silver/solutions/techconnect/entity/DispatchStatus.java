@@ -5,5 +5,7 @@ public enum DispatchStatus {
     PENDING,
     ACCEPTED,
     /** The 10-minute response window (see {@code DispatchService}) passed with no acceptance. */
-    EXPIRED
+    EXPIRED,
+    /** Accepted, then taken off the technician by a controller (#93): the incident can go out again. */
+    WITHDRAWN
 }

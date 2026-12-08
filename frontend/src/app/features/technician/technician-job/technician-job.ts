@@ -51,9 +51,9 @@ export class TechnicianJob implements OnInit {
   readonly priorityTone = priorityTone;
   readonly stepLabels = STEP_LABELS;
   readonly job = signal<MyJob | null>(null);
-  /** Sent in or closed: the way back is to Past jobs, where it was listed. */
+  /** Sent in, closed or taken off them: the way back is to Past jobs, where it was listed. */
   readonly finished = computed(() =>
-    ['SUBMITTED', 'CLOSED'].includes(this.job()?.detail.job.status ?? ''),
+    ['SUBMITTED', 'CLOSED', 'CANCELLED'].includes(this.job()?.detail.job.status ?? ''),
   );
   readonly loadFailed = signal<'missing' | 'error' | null>(null);
   readonly saving = signal(false);
@@ -101,7 +101,11 @@ export class TechnicianJob implements OnInit {
   /** Until the work is done, the way back to the site stays one tap away. */
   readonly showNavigate = computed(() => {
     const status = this.job()?.detail.job.status;
-    return !!this.directions() && !!status && !['COMPLETE', 'SUBMITTED', 'CLOSED'].includes(status);
+    return (
+      !!this.directions() &&
+      !!status &&
+      !['COMPLETE', 'SUBMITTED', 'CLOSED', 'CANCELLED'].includes(status)
+    );
   });
 
   /** Photos are part of the card from arriving on site onwards. */

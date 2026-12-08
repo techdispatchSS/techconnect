@@ -71,7 +71,7 @@ describe('CreateDispatch', () => {
   async function setup(
     dispatch: DispatchSummary | null,
     technicians: TechnicianCandidate[] = [TECH],
-    options: { lockedBy?: string } = {},
+    options: { lockedBy?: string; returnVisit?: Incident['returnVisit'] } = {},
   ): Promise<void> {
     const incident = {
       id: 'inc-1',
@@ -87,6 +87,7 @@ describe('CreateDispatch', () => {
       priority: 'HIGH',
       hasDispatch: dispatch !== null,
       dispatch,
+      returnVisit: options.returnVisit ?? null,
     } as unknown as Incident;
     createDispatch = vi.fn(() =>
       of({ id: 'd2', incidentId: 'inc-1', dispatchType: 'BROADCAST', status: 'PENDING' }),
@@ -146,6 +147,27 @@ describe('CreateDispatch', () => {
     await setup(summary({ status: 'ACCEPTED', pending: 0, acceptedTechnicianName: 'Thabo M' }));
 
     expect(navigate).toHaveBeenCalledWith(['/incidents/progress', 'inc-1'], { replaceUrl: true });
+  });
+
+  it('shows the form for a return visit though the last dispatch was taken, with why', async () => {
+    await setup(
+      summary({ status: 'ACCEPTED', pending: 0, acceptedTechnicianName: 'Thabo M' }),
+      [TECH],
+      {
+        returnVisit: {
+          jobId: 'j1',
+          reason: 'ACCESS',
+          notes: 'Client away until Monday; call Sipho first.',
+          requestedAt: '2026-12-08T09:00:00Z',
+        },
+      },
+    );
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(el.querySelector('.cd-return')!.textContent).toContain('no access to site');
+    expect(fixture.componentInstance.form.controls.notesForTechnician.value).toBe(
+      'Return visit (no access to site): Client away until Monday; call Sipho first.',
+    );
   });
 
   it('shows the form again when the last dispatch lapsed, so it can be re-sent', async () => {

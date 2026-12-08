@@ -92,7 +92,7 @@ describe('JobReportForm', () => {
     fixture.componentInstance.addPart();
     fixture.componentInstance.parts
       .at(0)
-      .patchValue({ name: ' PoE switch ', quantity: 2, serialNumber: '  ' });
+      .patchValue({ name: ' PoE switch ', quantity: 2, serialNumber: '  ', partNumber: ' DS-1 ' });
     send(fixture);
     await settle(fixture);
 
@@ -103,16 +103,49 @@ describe('JobReportForm', () => {
         rootCause: 'Failed switch.',
         recommendations: null,
         labourHours: 2.5,
-        parts: [{ name: 'PoE switch', quantity: 2, serialNumber: null }],
+        parts: [{ name: 'PoE switch', quantity: 2, serialNumber: null, partNumber: 'DS-1' }],
         signOff: {
           customerName: 'Thandi Mokoena',
           signaturePng: SIGNATURE,
           customerUnavailableReason: null,
         },
+        returnVisit: null,
       },
       expect.any(String),
     );
     expect(submitted).toHaveBeenCalledWith(job);
+  });
+
+  it('asks why and what for when a return visit is needed, then sends it with the report', async () => {
+    submitReport.mockReturnValue(of({ nextSteps: [] } as unknown as MyJob));
+    const fixture = setup();
+    fillRequired(fixture);
+
+    const returnRadio = el(fixture).querySelector<HTMLInputElement>('input[value="RETURN"]')!;
+    returnRadio.click();
+    fixture.detectChanges();
+    expect(el(fixture).querySelector('#jr-return-reason')).not.toBeNull();
+
+    send(fixture);
+    expect(submitReport).not.toHaveBeenCalled();
+    expect(el(fixture).textContent).toContain('Say why a return visit is needed.');
+
+    fixture.componentInstance.form.patchValue({ returnReason: 'PARTS', returnNotes: '   ' });
+    send(fixture);
+    expect(submitReport).not.toHaveBeenCalled();
+    expect(el(fixture).textContent).toContain('Say what the return visit needs.');
+
+    fixture.componentInstance.form.patchValue({ returnNotes: ' Motor ordered, ETA Thursday. ' });
+    send(fixture);
+    await settle(fixture);
+
+    expect(submitReport).toHaveBeenCalledWith(
+      'j1',
+      expect.objectContaining({
+        returnVisit: { reason: 'PARTS', notes: 'Motor ordered, ETA Thursday.' },
+      }),
+      expect.any(String),
+    );
   });
 
   it('waits for the before and after photos', () => {

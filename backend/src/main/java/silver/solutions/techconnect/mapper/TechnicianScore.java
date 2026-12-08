@@ -82,16 +82,21 @@ public final class TechnicianScore {
             case OFFLINE -> 0;
         };
 
-        double acceptance = offersSettled < MIN_ANSWERED_OFFERS
-                ? ACCEPTANCE_MAX / 2.0
-                : ACCEPTANCE_MAX * (double) offersAccepted / offersSettled;
-        double experience = Math.min(closedJobs, EXPERIENCE_MAX);
-        int trackRecord = (int) Math.round(acceptance + experience);
+        int trackRecord = trackRecord(offersSettled, offersAccepted, closedJobs);
 
         int distance = distanceKm == null
                 ? 0
                 : (int) Math.round(DISTANCE_MAX / (1 + Math.max(0, distanceKm) / HALF_POINTS_KM));
 
         return new Breakdown(skills, availability, trackRecord, distance);
+    }
+
+    /** The track-record part on its own, out of {@code ACCEPTANCE_MAX + EXPERIENCE_MAX}. */
+    public static int trackRecord(long offersSettled, long offersAccepted, long closedJobs) {
+        double acceptance = offersSettled < MIN_ANSWERED_OFFERS
+                ? ACCEPTANCE_MAX / 2.0
+                : ACCEPTANCE_MAX * (double) offersAccepted / offersSettled;
+        double experience = Math.min(closedJobs, EXPERIENCE_MAX);
+        return (int) Math.round(acceptance + experience);
     }
 }

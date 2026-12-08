@@ -6,7 +6,11 @@ import { RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 
 import { RealtimeService } from '../../../core/realtime/realtime.service';
-import { JOB_STATUS_LABELS, JobStatus } from '../../controller/controller.models';
+import {
+  JOB_STATUS_LABELS,
+  JobStatus,
+  RETURN_VISIT_LABELS,
+} from '../../controller/controller.models';
 import { priorityTone } from '../../controller/job-format';
 import { AuthImage } from '../../../shared/auth-image/auth-image';
 import { DeviceLocationService } from '../device-location.service';
@@ -43,6 +47,7 @@ export class TechnicianJob implements OnInit {
   readonly id = input.required<string>();
 
   readonly labels = JOB_STATUS_LABELS;
+  readonly returnLabels = RETURN_VISIT_LABELS;
   readonly priorityTone = priorityTone;
   readonly stepLabels = STEP_LABELS;
   readonly job = signal<MyJob | null>(null);

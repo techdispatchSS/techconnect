@@ -13,6 +13,8 @@ import { PhotoShrinker } from './photo-shrinker.service';
 /** The job card needs at least one before and one after photo, and takes up to two of each. */
 export const REQUIRED_PER_PHASE = 1;
 export const MAX_PER_PHASE = 2;
+/** Serial plates of replaced parts (#89): optional, and a few more allowed. */
+export const MAX_PART_PHOTOS = 5;
 
 const BEFORE_FROM: readonly JobStatus[] = [
   'ON_SITE',
@@ -58,6 +60,15 @@ export class JobPhotos {
   readonly locked = computed(() => ['SUBMITTED', 'CLOSED'].includes(this.status()));
   readonly before = computed(() => this.of('BEFORE'));
   readonly after = computed(() => this.of('AFTER'));
+  readonly partPhotos = computed(() => this.of('PART'));
+  readonly maxPart = MAX_PART_PHOTOS;
+  readonly canAddPart = computed(
+    () => BEFORE_FROM.includes(this.status()) && this.partPhotos().length < MAX_PART_PHOTOS,
+  );
+  /** Shown from on site, or once there are some. */
+  readonly showPart = computed(
+    () => BEFORE_FROM.includes(this.status()) || this.partPhotos().length > 0,
+  );
   readonly canAddBefore = computed(
     () => BEFORE_FROM.includes(this.status()) && this.before().length < MAX_PER_PHASE,
   );
@@ -73,6 +84,10 @@ export class JobPhotos {
   }
 
   readonly showAfter = computed(() => this.status() === 'COMPLETE' || this.after().length > 0);
+
+  phaseName(phase: PhotoPhase): string {
+    return phase === 'BEFORE' ? 'Before' : phase === 'AFTER' ? 'After' : 'Part';
+  }
 
   photoUrl(photo: JobPhoto): string {
     return `/v1/technician/jobs/${this.jobId()}/photos/${photo.id}`;

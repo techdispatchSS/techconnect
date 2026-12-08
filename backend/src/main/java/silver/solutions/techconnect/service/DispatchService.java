@@ -240,6 +240,12 @@ public class DispatchService {
         if (incident.getStatus() == IncidentStatus.NEW) {
             incident.setStatus(IncidentStatus.IN_PROGRESS);
         }
+        // The return visit asked for is on its way: the queue stops flagging it.
+        boolean returnVisit = incident.getReturnVisitJobId() != null;
+        incident.setReturnVisitJobId(null);
+        incident.setReturnVisitReason(null);
+        incident.setReturnVisitNotes(null);
+        incident.setReturnVisitRequestedAt(null);
         locks.clear(incident);
         incidents.save(incident);
         freshdesk.dispatchSent(incident, dispatch, technicians);
@@ -252,7 +258,8 @@ public class DispatchService {
         notifyAfterCommit(incident, dispatch, technicians, false);
         realtime.dispatchChanged(dispatch);
         events.record(incident.getId(), IncidentEventType.DISPATCH_SENT, actorId, dispatch.getId(),
-                (request.dispatchType() == DispatchType.ASSIGN ? "Assigned to " : "Broadcast to ")
+                (returnVisit ? "Return visit: " : "")
+                        + (request.dispatchType() == DispatchType.ASSIGN ? "Assigned to " : "Broadcast to ")
                         + names(technicians));
 
         log.info("Dispatch {} ({}) created for incident {} by {} — {} technician(s) invited",

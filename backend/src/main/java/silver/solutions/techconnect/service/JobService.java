@@ -289,6 +289,16 @@ public class JobService {
         job.setRootCause(Strings.blankToNull(Strings.cleanText(report.rootCause())));
         job.setRecommendations(Strings.blankToNull(Strings.cleanText(report.recommendations())));
         job.setLabourHours(report.labourHours());
+        JobReportRequest.ReturnVisit returnVisit = report.returnVisit();
+        String returnNotes = null;
+        if (returnVisit != null) {
+            returnNotes = Strings.blankToNull(Strings.cleanText(returnVisit.notes()));
+            if (returnNotes == null) {
+                throw ApiException.badRequest("Say what the return visit needs.");
+            }
+            job.setReturnVisitReason(returnVisit.reason());
+            job.setReturnVisitNotes(returnNotes);
+        }
 
         String signatureKey = null;
         if (requireProof) {
@@ -313,14 +323,39 @@ public class JobService {
                 used.setPartName(Strings.cleanText(part.name()));
                 used.setQuantity(part.quantity());
                 used.setSerialNumber(Strings.blankToNull(Strings.cleanText(part.serialNumber())));
+                used.setPartNumber(Strings.blankToNull(Strings.cleanText(part.partNumber())));
                 parts.save(used);
             }
+        }
+        if (returnVisit != null) {
+            requestReturnVisit(job, returnNotes, technicianId);
         }
         record(job, JobStatus.COMPLETE, JobStatus.SUBMITTED, null, technicianId);
         return job;
     }
 
-    /** The controller's sign-off: the job and its incident are closed. */
+    /**
+     * Flags the incident for another visit (#90): the queue shows it until a follow-up is
+     * dispatched, and the incident stays open when this visit is closed.
+     */
+    private void requestReturnVisit(Job job, String notes, UUID technicianId) {
+        incidents.findByIdForUpdate(job.getIncidentId()).ifPresent(incident -> {
+            incident.setReturnVisitJobId(job.getId());
+            incident.setReturnVisitReason(job.getReturnVisitReason());
+            incident.setReturnVisitNotes(notes);
+            incident.setReturnVisitRequestedAt(Instant.now());
+            incidents.save(incident);
+            events.record(incident.getId(), IncidentEventType.RETURN_VISIT_REQUESTED, technicianId,
+                    job.getDispatchId(),
+                    Strings.truncate("Return visit needed (" + job.getReturnVisitReason().label().toLowerCase()
+                            + "): " + notes, 500));
+        });
+    }
+
+    /**
+     * The controller's sign-off: the job and its incident are closed. A visit that asked for a
+     * return visit closes on its own, and the incident stays open for the next one.
+     */
     @Transactional
     public Job close(UUID jobId, UUID controllerId, String closingNotes) {
         Job job = lock(jobId);
@@ -337,6 +372,9 @@ public class JobService {
         jobs.save(job);
         record(job, JobStatus.SUBMITTED, JobStatus.CLOSED, job.getClosingNotes(), controllerId);
 
+        if (job.getReturnVisitReason() != null) {
+            return job;
+        }
         incidents.findByIdForUpdate(job.getIncidentId()).ifPresent(incident -> {
             if (incident.getStatus() != IncidentStatus.CLOSED) {
                 incident.setStatus(IncidentStatus.CLOSED);
@@ -407,7 +445,7 @@ public class JobService {
                 parts.findByJobId(jobId).stream()
                         .sorted(Comparator.comparing(PartUsed::getCreatedAt))
                         .map(p -> new JobDetailResponse.Part(
-                                p.getPartName(), p.getQuantity(), p.getSerialNumber()))
+                                p.getPartName(), p.getQuantity(), p.getSerialNumber(), p.getPartNumber()))
                         .toList(),
                 job.getClosingNotes(),
                 job.getClosedBy() == null ? null : names.get(job.getClosedBy()),
@@ -421,7 +459,10 @@ public class JobService {
                         job.getOnHoldMinutes(),
                         job.getTravelDistanceKm(),
                         job.getTravelDistanceSource(),
-                        job.getRouteDriveMinutes()));
+                        job.getRouteDriveMinutes()),
+                job.getReturnVisitReason() == null
+                        ? null
+                        : new JobDetailResponse.ReturnVisit(job.getReturnVisitReason(), job.getReturnVisitNotes()));
     }
 
     private static JobDetailResponse.Photo photo(JobPhoto p) {

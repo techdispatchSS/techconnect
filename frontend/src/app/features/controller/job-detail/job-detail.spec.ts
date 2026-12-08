@@ -58,7 +58,16 @@ function detail(status: JobStatus, overrides: Partial<JobDetail> = {}): JobDetai
     rootCause: reported ? 'Failed switch' : null,
     recommendations: null,
     labourHours: reported ? 2.5 : null,
-    parts: reported ? [{ name: '24-port PoE switch', quantity: 1, serialNumber: 'SN-1' }] : [],
+    parts: reported
+      ? [
+          {
+            name: '24-port PoE switch',
+            quantity: 1,
+            serialNumber: 'SN-1',
+            partNumber: 'DS-3E1526P',
+          },
+        ]
+      : [],
     closingNotes: status === 'CLOSED' ? 'Verified.' : null,
     closedByName: status === 'CLOSED' ? 'Corrie Controller' : null,
     history: [
@@ -82,6 +91,7 @@ function detail(status: JobStatus, overrides: Partial<JobDetail> = {}): JobDetai
       distanceSource: null,
       routeDriveMinutes: null,
     },
+    returnVisit: null,
     ...overrides,
   };
 }
@@ -256,6 +266,23 @@ describe('JobDetailPage', () => {
     expect(closeJob).toHaveBeenCalledWith('j1', 'Verified with the client.');
     expect(el.textContent).toContain('Closed by Corrie Controller');
     expect(buttonNamed('Close job')).toBeUndefined();
+  });
+
+  it('shows part numbers, and a visit that needs a return visit leaves the incident open', async () => {
+    await setup(
+      detail('SUBMITTED', {
+        returnVisit: { reason: 'SPECIALIST', notes: 'Needs a fibre splicer.' },
+      }),
+    );
+
+    expect(el.querySelector('.jd-parts')!.textContent).toContain('DS-3E1526P');
+    expect(el.querySelector('.jd-return')!.textContent).toContain(
+      'Return visit needed: Needs a specialist.',
+    );
+    expect(el.querySelector('.jd-return')!.textContent).toContain('Needs a fibre splicer.');
+    expect(el.querySelector('.jd-close')!.textContent).toContain(
+      'The incident stays open for the return visit',
+    );
   });
 
   it('sends no notes at all when none were typed', async () => {

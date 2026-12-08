@@ -609,3 +609,13 @@
   cursor: default;
   pointer-events: none;
 }
+
+// A visit asked for a return visit (#90): stands out like a dispatch still waiting.
+.iq-return {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid rgba(240, 130, 33, 0.55);
+  background: rgba(240, 130, 33, 0.1);
+}

@@ -327,3 +327,12 @@
   font-size: 12px;
   color: var(--controller-color-muted);
 }
+
+// A visit that couldn't finish the work (#90): the accent, as the queue flags it.
+.jd-return {
+  margin: 0 0 0.75rem;
+  padding: 10px 12px;
+  border: 1px solid rgba(240, 130, 33, 0.55);
+  background: rgba(240, 130, 33, 0.1);
+  color: var(--controller-color-accent-text-soft);
+}

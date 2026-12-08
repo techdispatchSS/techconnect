@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
+import silver.solutions.techconnect.entity.ReturnVisitReason;
 
 /**
  * A technician's report on finished work (PRD FR-06), submitted from the technician app. Who
@@ -22,7 +23,20 @@ public record JobReportRequest(
         @NotNull @DecimalMin("0.0") @DecimalMax("999.99") BigDecimal labourHours,
         @Valid @Size(max = 50) List<Part> parts,
         /** Required from the technician app; the demo strip submits without one. */
-        @Valid SignOff signOff) {
+        @Valid SignOff signOff,
+        /** Set when the work isn't finished and someone has to go back (#90). */
+        @Valid ReturnVisit returnVisit) {
+
+    /** The report as the technician app sent it before return visits existed. */
+    public JobReportRequest(
+            String resolutionNotes,
+            String rootCause,
+            String recommendations,
+            BigDecimal labourHours,
+            List<Part> parts,
+            SignOff signOff) {
+        this(resolutionNotes, rootCause, recommendations, labourHours, parts, signOff, null);
+    }
 
     /** The report without a customer sign-off (the demo strip's). */
     public JobReportRequest(
@@ -31,7 +45,7 @@ public record JobReportRequest(
             String recommendations,
             BigDecimal labourHours,
             List<Part> parts) {
-        this(resolutionNotes, rootCause, recommendations, labourHours, parts, null);
+        this(resolutionNotes, rootCause, recommendations, labourHours, parts, null, null);
     }
 
     /**
@@ -46,9 +60,21 @@ public record JobReportRequest(
             @Size(max = 500) String customerUnavailableReason) {
     }
 
+    /** A part or material used: what it is, how many, and the numbers billing needs (#89). */
     public record Part(
             @NotBlank @Size(max = 255) String name,
             @Min(1) @Max(10_000) int quantity,
-            @Size(max = 128) String serialNumber) {
+            @Size(max = 128) String serialNumber,
+            @Size(max = 128) String partNumber) {
+
+        public Part(String name, int quantity, String serialNumber) {
+            this(name, quantity, serialNumber, null);
+        }
+    }
+
+    /** Why the work needs another visit, and what the next technician should know. */
+    public record ReturnVisit(
+            @NotNull ReturnVisitReason reason,
+            @NotBlank @Size(max = 2000) String notes) {
     }
 }

@@ -5,7 +5,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
-import { JobDetail, JobPhoto, JobStatus } from '../../controller/controller.models';
+import { JobDetail, JobPhoto, JobStatus, PhotoPhase } from '../../controller/controller.models';
 import { TechnicianApiService } from '../technician-api.service';
 import { MyJob } from '../technician.models';
 import { JobPhotos } from './job-photos';
@@ -15,7 +15,7 @@ function detail(status: JobStatus, photos: JobPhoto[] = []): JobDetail {
   return { job: { status }, photos } as unknown as JobDetail;
 }
 
-function photo(id: string, phase: 'BEFORE' | 'AFTER', takenAfterWork = false): JobPhoto {
+function photo(id: string, phase: PhotoPhase, takenAfterWork = false): JobPhoto {
   return { id, phase, uploadedAt: '2026-12-02T08:00:00Z', takenAfterWork };
 }
 
@@ -68,12 +68,41 @@ describe('JobPhotos', () => {
     const fixture = setup(detail('ON_SITE'));
     const inputs = el(fixture).querySelectorAll<HTMLInputElement>('input[type="file"]');
 
-    expect(inputs.length).toBe(1);
+    // Before photos, and the optional serial plates of replaced parts.
+    expect(inputs.length).toBe(2);
     expect(inputs[0].getAttribute('capture')).toBe('environment');
     expect(el(fixture).textContent).toContain('Take a before photo');
     expect(el(fixture).textContent).toContain('1 needed');
     expect(el(fixture).textContent).toContain('up to 2 of each');
     expect(el(fixture).textContent).not.toContain('After the work');
+  });
+
+  it('takes optional photos of replaced parts on site, a few more than the others', async () => {
+    const job = { detail: detail('WORK_STARTED', [photo('p9', 'PART')]) } as MyJob;
+    api.addPhoto.mockReturnValue(of(job));
+    const fixture = setup(detail('WORK_STARTED'));
+    expect(el(fixture).textContent).toContain('Replaced parts');
+    expect(el(fixture).textContent).toContain('optional');
+    expect(el(fixture).textContent).toContain('Photograph a serial plate');
+
+    const input = el(fixture).querySelectorAll<HTMLInputElement>('input[type="file"]')[1];
+    Object.defineProperty(input, 'files', {
+      value: [new File(['raw'], 'plate.jpg', { type: 'image/jpeg' })],
+      configurable: true,
+    });
+    await fixture.componentInstance.chosen('PART', { target: input } as unknown as Event);
+    await settle(fixture);
+
+    expect(api.addPhoto).toHaveBeenCalledWith('j1', 'PART', shrunk, expect.any(String));
+    TestBed.resetTestingModule();
+    const full = setup(
+      detail(
+        'WORK_STARTED',
+        ['a', 'b', 'c', 'd', 'e'].map((id) => photo(id, 'PART')),
+      ),
+    );
+    expect(el(full).textContent).toContain('5 of 5');
+    expect(el(full).textContent).not.toContain('Photograph a serial plate');
   });
 
   it('says before photos wait until arrival', () => {
@@ -144,8 +173,9 @@ describe('JobPhotos', () => {
       const fixture = setup(detail('ON_SITE'));
       const inputs = el(fixture).querySelectorAll<HTMLInputElement>('input[type="file"]');
 
-      expect(inputs.length).toBe(1);
-      expect(inputs[0].hasAttribute('capture')).toBe(false);
+      // One gallery picker for before photos, one for optional part photos.
+      expect(inputs.length).toBe(2);
+      inputs.forEach((input) => expect(input.hasAttribute('capture')).toBe(false));
       expect(el(fixture).textContent).toContain('or choose a photo already on the phone');
 
       const take = Array.from(el(fixture).querySelectorAll('button')).find((b) =>

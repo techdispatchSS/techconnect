@@ -53,11 +53,14 @@ describe('TechnicianShell', () => {
     expect(el.querySelector('.controller-shell-title')?.textContent).toContain('My jobs');
   });
 
-  it('keeps past jobs in the rail, with My jobs lit on the home screen', () => {
+  it('keeps past jobs and my week in the rail, with My jobs lit on the home screen', () => {
     const el = setup().nativeElement as HTMLElement;
 
     const links = el.querySelectorAll('.controller-shell-nav-item');
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(3);
+    expect(links[2].getAttribute('href')).toBe('/jobs/week');
+    expect(links[2].textContent).toContain('My week');
+    expect(links[2].classList).not.toContain('controller-shell-nav-item--active');
     expect(links[1].getAttribute('href')).toBe('/jobs/past');
     expect(links[1].textContent).toContain('Past jobs');
     expect(links[0].classList).toContain('controller-shell-nav-item--active');

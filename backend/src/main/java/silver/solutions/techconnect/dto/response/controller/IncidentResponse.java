@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 import silver.solutions.techconnect.entity.IncidentPriority;
 import silver.solutions.techconnect.entity.IncidentStatus;
+import silver.solutions.techconnect.entity.ReturnVisitReason;
 
 public record IncidentResponse(
         UUID id,
@@ -34,5 +35,11 @@ public record IncidentResponse(
          * "Create dispatch" versus "View progress" accordingly. */
         boolean hasDispatch,
         /** The latest dispatch and how it stands; null if none has been sent. */
-        DispatchSummary dispatch) {
+        DispatchSummary dispatch,
+        /** Set while a visit has asked for a return visit and none has been dispatched (#90). */
+        ReturnVisit returnVisit) {
+
+    /** Why the last visit couldn't finish, what it said the next one needs, and when. */
+    public record ReturnVisit(UUID jobId, ReturnVisitReason reason, String notes, Instant requestedAt) {
+    }
 }

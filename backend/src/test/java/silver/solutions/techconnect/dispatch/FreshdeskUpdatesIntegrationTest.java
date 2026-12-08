@@ -82,7 +82,7 @@ class FreshdeskUpdatesIntegrationTest extends AbstractDispatchIntegrationTest {
                 .andExpect(jsonPath("$[4].body").value("Work on hold: Waiting for a part"))
                 .andExpect(jsonPath("$[7].body").value(Matchers.startsWith("Technician's report from " + name)))
                 .andExpect(jsonPath("$[8].action").value("NOTE"))
-                .andExpect(jsonPath("$[8].body").value(Matchers.endsWith(": Verified with the client.")))
+                .andExpect(jsonPath("$[8].body").value(Matchers.containsString(": Verified with the client.")))
                 .andExpect(jsonPath("$[9].action").value("RESOLVE"))
                 .andExpect(jsonPath("$[9].body").doesNotExist())
                 .andExpect(jsonPath("$[9].sentAt").doesNotExist());

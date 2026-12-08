@@ -1,4 +1,4 @@
-import { JobDetail, JobStatus } from '../controller/controller.models';
+import { JobDetail, JobStatus, ReturnVisit } from '../controller/controller.models';
 
 /** PRD §8.5 — ON_JOB is set by the system on accepting a dispatch, never by the technician. */
 export type TechnicianStatus = 'AVAILABLE' | 'ON_JOB' | 'OFFLINE';
@@ -58,8 +58,47 @@ export interface JobReport {
     readonly name: string;
     readonly quantity: number;
     readonly serialNumber: string | null;
+    readonly partNumber: string | null;
   }[];
   readonly signOff: JobSignOff;
+  /** Set when the work isn't finished and someone has to go back (#90). */
+  readonly returnVisit: ReturnVisit | null;
+}
+
+/** `GET /api/v1/technician/week` — "My week" (#91). */
+export interface MyWeek {
+  readonly zone: string;
+  readonly periods: readonly MyWeekPeriod[];
+  readonly trackRecord: TrackRecord;
+}
+
+export type MyWeekPeriodKey = 'THIS_WEEK' | 'LAST_WEEK' | 'THIS_MONTH';
+
+/** Jobs taken on in the period, counted as the controller's report counts them. */
+export interface MyWeekPeriod {
+  readonly key: MyWeekPeriodKey;
+  readonly from: string;
+  readonly to: string;
+  readonly offers: number;
+  readonly accepted: number;
+  readonly jobs: number;
+  readonly jobsClosed: number;
+  readonly onSiteHours: number | null;
+  readonly travelHours: number | null;
+  readonly distanceKm: number | null;
+}
+
+/** What the dispatch score's track record is built from, over the last `days` days. */
+export interface TrackRecord {
+  readonly days: number;
+  readonly offersSettled: number;
+  readonly offersAccepted: number;
+  /** Null until there are `minOffersToJudge` settled offers. */
+  readonly acceptancePercent: number | null;
+  readonly minOffersToJudge: number;
+  readonly jobsClosed: number;
+  readonly points: number;
+  readonly maxPoints: number;
 }
 
 /**

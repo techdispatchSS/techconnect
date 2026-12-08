@@ -34,6 +34,8 @@ public class JobProofService {
     public static final int REQUIRED_PER_PHASE = 1;
     /** And takes at most two of each: enough for a second angle, not a photo shoot. */
     public static final int MAX_PER_PHASE = 2;
+    /** Part photos are optional, one a replaced part, so a few more are allowed. */
+    public static final int MAX_PART_PHOTOS = 5;
 
     static final long MAX_PHOTO_BYTES = 10L * 1024 * 1024;
     static final long MAX_SIGNATURE_BYTES = 1024L * 1024;
@@ -62,21 +64,26 @@ public class JobProofService {
     @Transactional
     public JobPhoto addPhoto(UUID jobId, UUID technicianId, PhotoPhase phase, MultipartFile file) {
         if (phase == null) {
-            throw ApiException.badRequest("Say whether the photo is from before or after the work.");
+            throw ApiException.badRequest("Say whether the photo is from before or after the work, or of a part.");
         }
         if (file == null || file.isEmpty()) {
             throw ApiException.badRequest("Attach a photo.");
         }
         Job job = lockHeld(jobId, technicianId);
-        Set<JobStatus> allowed = phase == PhotoPhase.BEFORE ? BEFORE_ALLOWED : AFTER_ALLOWED;
+        // A replaced part's serial plate (#89) can be photographed whenever it comes out.
+        Set<JobStatus> allowed = phase == PhotoPhase.AFTER ? AFTER_ALLOWED : BEFORE_ALLOWED;
         if (!allowed.contains(job.getStatus())) {
-            throw ApiException.conflict(phase == PhotoPhase.BEFORE
-                    ? "Before photos can be added once you are on site."
-                    : "After photos can be added once the work is complete.");
+            throw ApiException.conflict(switch (phase) {
+                case BEFORE -> "Before photos can be added once you are on site.";
+                case PART -> "Part photos can be added once you are on site.";
+                case AFTER -> "After photos can be added once the work is complete.";
+            });
         }
-        if (photos.countByJobIdAndPhase(jobId, phase) >= MAX_PER_PHASE) {
-            throw ApiException.conflict("There are already " + MAX_PER_PHASE + " "
-                    + phase.name().toLowerCase() + " photos. Remove one to add another.");
+        int max = phase == PhotoPhase.PART ? MAX_PART_PHOTOS : MAX_PER_PHASE;
+        if (photos.countByJobIdAndPhase(jobId, phase) >= max) {
+            throw ApiException.conflict("There are already " + max + " "
+                    + (phase == PhotoPhase.PART ? "part" : phase.name().toLowerCase())
+                    + " photos. Remove one to add another.");
         }
 
         byte[] bytes;

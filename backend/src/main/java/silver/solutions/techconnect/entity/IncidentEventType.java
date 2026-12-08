@@ -9,5 +9,7 @@ public enum IncidentEventType {
     DISPATCH_ACCEPTED,
     DISPATCH_DECLINED,
     DISPATCH_EXPIRED,
-    INCIDENT_CLOSED
+    INCIDENT_CLOSED,
+    /** A technician reported that the work needs another visit (#90). */
+    RETURN_VISIT_REQUESTED
 }

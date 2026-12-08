@@ -32,6 +32,7 @@ function incident(overrides: Partial<Incident> = {}): Incident {
     requiredSkills: [],
     hasDispatch: false,
     dispatch: null,
+    returnVisit: null,
     ...overrides,
   };
 }

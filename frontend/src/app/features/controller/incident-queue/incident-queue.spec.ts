@@ -42,6 +42,7 @@ function incident(over: Partial<Incident> = {}): Incident {
     requiredSkills: [],
     hasDispatch: false,
     dispatch: null,
+    returnVisit: null,
     ...over,
   };
 }
@@ -282,6 +283,31 @@ describe('IncidentQueue', () => {
       expect(button('Dispatch again')).toBeDefined();
       expect(el.querySelector('.iq-dispatch')!.textContent).toContain('Nobody accepted in time');
       expect(button('Resend notification')).toBeUndefined();
+    });
+
+    it('flags a return visit, says why, and sends it out again in one step', async () => {
+      await setup([
+        incident({
+          hasDispatch: true,
+          dispatch: summary({ status: 'ACCEPTED', pending: 0, acceptedTechnicianName: 'Thabo M' }),
+          returnVisit: {
+            jobId: 'j1',
+            reason: 'PARTS',
+            notes: 'Motor ordered, ETA Thursday.',
+            requestedAt: '2026-12-08T09:00:00Z',
+          },
+        }),
+      ]);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      expect(el.querySelector('.iq-dispatch-chip')!.textContent).toContain('Return visit');
+      const flag = el.querySelector('.iq-return')!.textContent!;
+      expect(flag).toContain('Waiting for parts');
+      expect(flag).toContain('Motor ordered, ETA Thursday.');
+      expect(button('View dispatch status')).toBeUndefined();
+
+      button('Dispatch return visit').click();
+      expect(navigate).toHaveBeenCalledWith(['/incidents', 'dispatch', 'i1']);
     });
 
     it('says who took it once accepted', async () => {

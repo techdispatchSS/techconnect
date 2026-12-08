@@ -11,10 +11,16 @@ import { AuthImage } from '../../../shared/auth-image/auth-image';
 import { PhotoViewer } from '../../../shared/photo-viewer/photo-viewer';
 import { Skeleton } from '../../../shared/skeleton/skeleton';
 import { ControllerApiService } from '../controller-api.service';
-import { JOB_STATUS_LABELS, JobDetail, JobStatus, PRIORITY_LABELS } from '../controller.models';
+import {
+  JOB_STATUS_LABELS,
+  JobDetail,
+  JobStatus,
+  PRIORITY_LABELS,
+  RETURN_VISIT_LABELS,
+} from '../controller.models';
 import { FreshdeskStatusService } from '../freshdesk-status.service';
 import { JobCountsService } from '../job-counts.service';
-import { proofPhotos } from '../proof-photos';
+import { PHASE_ORDER, proofPhotos } from '../proof-photos';
 import {
   distanceLabel,
   elapsedLabel,
@@ -60,6 +66,7 @@ export class JobDetailPage implements OnInit {
   private readonly jobId = this.route.snapshot.paramMap.get('jobId')!;
 
   readonly statusLabels = JOB_STATUS_LABELS;
+  readonly returnLabels = RETURN_VISIT_LABELS;
   readonly priorityLabels = PRIORITY_LABELS;
   readonly minutesLabel = minutesLabel;
   readonly distanceLabel = distanceLabel;
@@ -117,6 +124,7 @@ export class JobDetailPage implements OnInit {
     return [
       { label: 'Before the work', photos: photos.filter((p) => p.phase === 'BEFORE') },
       { label: 'After the work', photos: photos.filter((p) => p.phase === 'AFTER') },
+      { label: 'Replaced parts', photos: photos.filter((p) => p.phase === 'PART') },
     ];
   });
 
@@ -132,7 +140,7 @@ export class JobDetailPage implements OnInit {
   viewPhoto(photoId: string): void {
     const index = (this.detail()?.photos ?? [])
       .slice()
-      .sort((a, b) => (a.phase === b.phase ? 0 : a.phase === 'BEFORE' ? -1 : 1))
+      .sort((a, b) => PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase])
       .findIndex((p) => p.id === photoId);
     this.viewing.set(Math.max(0, index));
   }

@@ -36,13 +36,16 @@ import silver.solutions.techconnect.entity.IncidentPriority;
 import silver.solutions.techconnect.entity.IncidentStatus;
 import silver.solutions.techconnect.entity.Job;
 import silver.solutions.techconnect.entity.JobStatus;
+import silver.solutions.techconnect.entity.PartUsed;
 import silver.solutions.techconnect.entity.User;
 import silver.solutions.techconnect.exception.ApiException;
+import silver.solutions.techconnect.integration.freshdesk.FreshdeskUpdateService;
 import silver.solutions.techconnect.mapper.IncidentMapper;
 import silver.solutions.techconnect.repository.DispatchRepository;
 import silver.solutions.techconnect.repository.DispatchResponseRepository;
 import silver.solutions.techconnect.repository.IncidentRepository;
 import silver.solutions.techconnect.repository.JobRepository;
+import silver.solutions.techconnect.repository.PartUsedRepository;
 import silver.solutions.techconnect.repository.UserRepository;
 
 /**
@@ -67,18 +70,21 @@ public class ReportService {
     private final DispatchResponseRepository responses;
     private final JobRepository jobs;
     private final UserRepository users;
+    private final PartUsedRepository parts;
 
     public ReportService(
             IncidentRepository incidents,
             DispatchRepository dispatches,
             DispatchResponseRepository responses,
             JobRepository jobs,
-            UserRepository users) {
+            UserRepository users,
+            PartUsedRepository parts) {
         this.incidents = incidents;
         this.dispatches = dispatches;
         this.responses = responses;
         this.jobs = jobs;
         this.users = users;
+        this.parts = parts;
     }
 
     /** A resolved range: the days asked for, and the instants that bound them. */
@@ -143,6 +149,30 @@ public class ReportService {
                 byPriority(created, closed),
                 byTechnician(sent, responsesByDispatch, opened),
                 daily(range, created, closed));
+    }
+
+    /**
+     * One technician's row of the report for a range (#91), worked out exactly as the controller's
+     * report does, so the two always agree. A technician with nothing in the range gets zeros.
+     */
+    @Transactional(readOnly = true)
+    public ReportResponse.TechnicianRow technicianRow(UUID technicianId, Range range) {
+        Instant start = range.start();
+        Instant end = range.end();
+        List<Dispatch> sent = dispatches.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(start, end);
+        Map<UUID, List<DispatchResponse>> theirs = sent.isEmpty()
+                ? Map.of()
+                : responses.findByDispatchIdIn(sent.stream().map(Dispatch::getId).toList()).stream()
+                        .filter(r -> technicianId.equals(r.getTechnicianId()))
+                        .collect(Collectors.groupingBy(DispatchResponse::getDispatchId));
+        List<Job> opened = jobs.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(start, end).stream()
+                .filter(j -> technicianId.equals(j.getTechnicianId()))
+                .toList();
+        return byTechnician(sent, theirs, opened).stream()
+                .findFirst()
+                .orElseGet(() -> new ReportResponse.TechnicianRow(technicianId,
+                        users.findById(technicianId).map(User::getName).orElse("Unknown"),
+                        0, 0, 0, 0, 0, 0, null, null, null, null));
     }
 
     // --- sections -----------------------------------------------------------------------------
@@ -356,11 +386,18 @@ public class ReportService {
                 .findAllById(jobsByIncident.values().stream().flatMap(List::stream)
                         .map(Job::getTechnicianId).collect(Collectors.toSet()))
                 .stream().collect(Collectors.toMap(User::getId, User::getName));
+        List<UUID> jobIds = jobsByIncident.values().stream().flatMap(List::stream).map(Job::getId).toList();
+        Map<UUID, List<PartUsed>> partsByJob = jobIds.isEmpty()
+                ? Map.of()
+                : parts.findByJobIdIn(jobIds).stream()
+                        .sorted(Comparator.comparing(PartUsed::getCreatedAt))
+                        .collect(Collectors.groupingBy(PartUsed::getJobId));
 
         StringBuilder csv = new StringBuilder();
         csv.append(row("Ticket", "Client", "Site", "Priority", "Status", "Logged", "SLA due", "Closed",
                 "Met SLA", "Technician", "Job status", "Labour hours", "Travel minutes",
-                "On-site minutes", "Distance km", "Distance type", "Signed off by"));
+                "On-site minutes", "Distance km", "Distance type", "Signed off by", "Parts used",
+                "Return visit"));
 
         rows.values().stream()
                 .sorted(Comparator.comparing(Incident::getCreatedAt))
@@ -388,11 +425,19 @@ public class ReportService {
                                     ? "" : job.getTravelDistanceKm().toPlainString(),
                             job == null || job.getTravelDistanceSource() == null
                                     ? "" : job.getTravelDistanceSource() == DistanceSource.ROAD ? "Road" : "Straight line",
-                            job == null ? "" : signedOffBy(job)));
+                            job == null ? "" : signedOffBy(job),
+                            job == null ? "" : partsUsed(partsByJob.getOrDefault(job.getId(), List.of())),
+                            job == null || job.getReturnVisitReason() == null
+                                    ? "" : job.getReturnVisitReason().label()));
                 });
 
         // A byte-order mark so Excel reads the UTF-8 (names with accents) correctly.
         return ("﻿" + csv).getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** "2 x PoE switch (part no. X, serial Y); 1 x Cable" for the job's report (#89). */
+    private static String partsUsed(List<PartUsed> used) {
+        return used.stream().map(FreshdeskUpdateService::describe).collect(Collectors.joining("; "));
     }
 
     /** The customer who signed, or why nobody did; blank before the report is in. */

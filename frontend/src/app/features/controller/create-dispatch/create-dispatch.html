@@ -44,6 +44,14 @@
       >
     </div>
 
+    @if (inc.returnVisit; as rv) {
+      <p class="cd-return" role="status">
+        <strong>Return visit.</strong> The last visit couldn't finish the work:
+        {{ returnLabels[rv.reason].toLowerCase() }}. Its report and photos go with this dispatch as
+        an earlier visit, and the notes below say why.
+      </p>
+    }
+
     <div class="cd-body">
       <section class="controller-card cd-details" [formGroup]="form">
         <h6 class="cd-section-title">Dispatch details</h6>

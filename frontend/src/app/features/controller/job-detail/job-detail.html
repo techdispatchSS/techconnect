@@ -209,6 +209,11 @@
     @if (d.resolutionNotes) {
       <section class="controller-card jd-section jd-report">
         <h6 class="jd-title">Technician's report</h6>
+        @if (d.returnVisit; as rv) {
+          <p class="jd-return" role="status">
+            <strong>Return visit needed: {{ returnLabels[rv.reason] }}.</strong> {{ rv.notes }}
+          </p>
+        }
         <div class="jd-report-grid">
           <div>
             <h6 class="jd-sub">What was done</h6>
@@ -232,11 +237,12 @@
           </div>
         </div>
         @if (d.parts.length > 0) {
-          <h6 class="jd-sub">Parts used</h6>
+          <h6 class="jd-sub">Parts and materials</h6>
           <table class="controller-table jd-parts">
             <thead>
               <tr>
                 <th>Part</th>
+                <th>Part no.</th>
                 <th>Serial number</th>
                 <th style="text-align: right">Qty</th>
               </tr>
@@ -245,6 +251,7 @@
               @for (part of d.parts; track part.name + (part.serialNumber ?? '')) {
                 <tr>
                   <td>{{ part.name }}</td>
+                  <td>{{ part.partNumber ?? '—' }}</td>
                   <td>{{ part.serialNumber ?? '—' }}</td>
                   <td style="text-align: right">{{ part.quantity }}</td>
                 </tr>
@@ -345,8 +352,13 @@
       <section class="controller-card jd-section jd-close">
         <h6 class="jd-title">Review and close</h6>
         <p class="jd-text">
-          Closing the job signs off the technician's report and closes the incident. This can't be
-          undone.
+          @if (d.returnVisit) {
+            Closing the job signs off this visit. The incident stays open for the return visit,
+            which you send from the queue. This can't be undone.
+          } @else {
+            Closing the job signs off the technician's report and closes the incident. This can't be
+            undone.
+          }
         </p>
         <label class="controller-field">
           <span>Closing notes (optional)</span>

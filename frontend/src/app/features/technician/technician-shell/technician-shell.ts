@@ -89,7 +89,11 @@ export class TechnicianShell implements OnInit {
    * from, so the rail never goes dark.
    */
   readonly section = computed(() =>
-    (this.currentUrl() ?? '').startsWith('/jobs/past') ? 'past' : 'current',
+    (this.currentUrl() ?? '').startsWith('/jobs/past')
+      ? 'past'
+      : (this.currentUrl() ?? '').startsWith('/jobs/week')
+        ? 'week'
+        : 'current',
   );
 
   readonly heading = computed(() => {

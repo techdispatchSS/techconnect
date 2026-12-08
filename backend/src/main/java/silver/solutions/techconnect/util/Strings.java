@@ -23,4 +23,12 @@ public final class Strings {
         }
         return value.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "").trim();
     }
+
+    /** At most {@code max} characters, ending in an ellipsis when cut. */
+    public static String truncate(String value, int max) {
+        if (value == null || value.length() <= max) {
+            return value;
+        }
+        return value.substring(0, max - 1) + "…";
+    }
 }

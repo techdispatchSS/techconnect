@@ -8,6 +8,7 @@ import { REQUIRED_PER_PHASE } from '../job-photos/job-photos';
 import { SignaturePad } from '../signature-pad/signature-pad';
 import { JobSyncService } from '../offline/job-sync.service';
 import { JobReport, MyJob } from '../technician.models';
+import { RETURN_VISIT_LABELS, ReturnVisitReason } from '../../controller/controller.models';
 
 /** The server's limit on parts in one report. */
 const MAX_PARTS = 50;
@@ -16,7 +17,8 @@ const NOT_BLANK = /\S/;
 
 /**
  * The job card the technician submits once the work is complete (FR-06): what was done, why it
- * happened, the hours and any parts used, then the customer's sign-off — their name and a finger
+ * happened, the hours and the parts and materials used (#89), whether a return visit is needed
+ * (#90), then the customer's sign-off — their name and a finger
  * signature, or why nobody could sign. Submitting locks the job for the controller to review, so
  * a failed attempt keeps everything typed (and signed), ready to try again.
  */
@@ -39,6 +41,7 @@ export class JobReportForm {
   readonly stale = output<void>();
 
   readonly maxParts = MAX_PARTS;
+  readonly returnReasons = Object.entries(RETURN_VISIT_LABELS) as [ReturnVisitReason, string][];
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
   /** The customer's signature as a PNG data URL; null until they sign. */
@@ -66,10 +69,29 @@ export class JobReportForm {
       [Validators.required, Validators.min(0), Validators.max(999.99)],
     ],
     parts: this.fb.array<ReturnType<JobReportForm['newPart']>>([]),
+    /** Whether the work is finished, or someone has to go back (#90). */
+    outcome: ['DONE' as 'DONE' | 'RETURN'],
+    returnReason: ['' as ReturnVisitReason | ''],
+    returnNotes: ['', [Validators.maxLength(2000)]],
     customerName: ['', [Validators.maxLength(200)]],
     customerUnavailable: [false],
     unavailableReason: ['', [Validators.maxLength(500)]],
   });
+
+  /** Shown once a submit has found the return visit incomplete. */
+  readonly returnTried = signal(false);
+
+  /** What is still missing from a return visit, or null when it is complete or not asked for. */
+  returnVisitProblem(): string | null {
+    const value = this.form.getRawValue();
+    if (value.outcome !== 'RETURN') {
+      return null;
+    }
+    if (!value.returnReason) {
+      return 'Say why a return visit is needed.';
+    }
+    return NOT_BLANK.test(value.returnNotes) ? null : 'Say what the return visit needs.';
+  }
 
   /** What is still missing from the sign-off, or null when it is complete. */
   signOffProblem(): string | null {
@@ -117,6 +139,12 @@ export class JobReportForm {
       this.error.set('Add at least one photo from before the work and one from after it first.');
       return;
     }
+    const returnProblem = this.returnVisitProblem();
+    if (returnProblem) {
+      this.returnTried.set(true);
+      this.error.set(returnProblem);
+      return;
+    }
     const problem = this.signOffProblem();
     if (problem) {
       this.signOffTried.set(true);
@@ -148,6 +176,7 @@ export class JobReportForm {
     return this.fb.group({
       name: ['', [Validators.required, Validators.pattern(NOT_BLANK), Validators.maxLength(255)]],
       quantity: [1, [Validators.required, Validators.min(1), Validators.max(10_000)]],
+      partNumber: ['', [Validators.maxLength(128)]],
       serialNumber: ['', [Validators.maxLength(128)]],
     });
   }
@@ -163,7 +192,12 @@ export class JobReportForm {
         name: part.name.trim(),
         quantity: part.quantity,
         serialNumber: part.serialNumber.trim() || null,
+        partNumber: part.partNumber.trim() || null,
       })),
+      returnVisit:
+        value.outcome === 'RETURN' && value.returnReason
+          ? { reason: value.returnReason, notes: value.returnNotes.trim() }
+          : null,
       signOff: value.customerUnavailable
         ? {
             customerName: value.customerName.trim() || null,

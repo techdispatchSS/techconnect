@@ -182,9 +182,17 @@
                   <td class="iq-c-site">{{ row.siteAddress ?? '—' }}</td>
                   <td class="iq-c-issue">{{ row.issueType ?? '—' }}</td>
                   <td class="iq-c-dispatch">
-                    <span [class]="chipClass(row)" [attr.title]="stateOf(row).detail">{{
-                      stateOf(row).chip
-                    }}</span>
+                    @if (row.returnVisit; as rv) {
+                      <span
+                        class="iq-dispatch-chip iq-dispatch-chip--waiting"
+                        [attr.title]="'Return visit needed: ' + returnLabels[rv.reason]"
+                        >Return visit</span
+                      >
+                    } @else {
+                      <span [class]="chipClass(row)" [attr.title]="stateOf(row).detail">{{
+                        stateOf(row).chip
+                      }}</span>
+                    }
                   </td>
                   <td class="iq-c-priority">
                     @if (row.priority) {
@@ -272,6 +280,17 @@
             <span>Status</span><span>{{ statusLabel(sel) }}</span>
           </div>
         </div>
+
+        @if (sel.returnVisit; as rv) {
+          <div class="iq-return" role="status">
+            <span class="iq-dispatch-label">Return visit needed</span>
+            <span class="iq-dispatch-headline">{{ returnLabels[rv.reason] }}</span>
+            <span class="iq-dispatch-detail">{{ rv.notes }}</span>
+            <span class="iq-dispatch-detail"
+              >Asked {{ rv.requestedAt | date: 'd MMM, HH:mm' }}</span
+            >
+          </div>
+        }
 
         <div [class]="'iq-dispatch iq-dispatch--' + stateOf(sel).kind">
           <span class="iq-dispatch-label">Dispatch</span>

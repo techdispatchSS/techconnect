@@ -47,7 +47,8 @@ public class TechnicianJobViewService {
     private static final Logger log = LoggerFactory.getLogger(TechnicianJobViewService.class);
 
     /** No longer the technician's to work: reported on, or closed. */
-    private static final Set<JobStatus> FINISHED = EnumSet.of(JobStatus.SUBMITTED, JobStatus.CLOSED);
+    private static final Set<JobStatus> FINISHED =
+            EnumSet.of(JobStatus.SUBMITTED, JobStatus.CLOSED, JobStatus.CANCELLED);
 
     private final JobService jobService;
     private final JobRepository jobs;

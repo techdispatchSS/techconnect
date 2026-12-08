@@ -6,12 +6,14 @@ import { of } from 'rxjs';
 
 import { AccountService } from '../../../core/auth/account.service';
 import { AuthService } from '../../../core/auth/auth.service';
+import { TechnicianAlertsService } from '../alerts/technician-alerts.service';
 import { JobAlertsService } from '../job-alerts/job-alerts.service';
 import { TechnicianShell } from './technician-shell';
 
 describe('TechnicianShell', () => {
   let logout: ReturnType<typeof vi.fn>;
   let open: ReturnType<typeof vi.fn>;
+  const unread = signal(0);
 
   function setup(): ComponentFixture<TechnicianShell> {
     logout = vi.fn();
@@ -28,6 +30,7 @@ describe('TechnicianShell', () => {
           provide: JobAlertsService,
           useValue: { start: vi.fn(), beforeSignOut: () => Promise.resolve() },
         },
+        { provide: TechnicianAlertsService, useValue: { unread, watch: () => of(null) } },
       ],
     });
     const fixture = TestBed.createComponent(TechnicianShell);
@@ -53,11 +56,16 @@ describe('TechnicianShell', () => {
     expect(el.querySelector('.controller-shell-title')?.textContent).toContain('My jobs');
   });
 
-  it('keeps past jobs and my week in the rail, with My jobs lit on the home screen', () => {
+  it('keeps past jobs, my week, alerts and documents in the rail, with My jobs lit at home', () => {
+    unread.set(0);
     const el = setup().nativeElement as HTMLElement;
 
     const links = el.querySelectorAll('.controller-shell-nav-item');
-    expect(links).toHaveLength(3);
+    expect(links).toHaveLength(5);
+    expect(links[3].getAttribute('href')).toBe('/jobs/alerts');
+    expect(links[3].querySelector('.controller-shell-nav-item-count')).toBeNull();
+    expect(links[4].getAttribute('href')).toBe('/jobs/documents');
+    expect(links[4].textContent).toContain('My documents');
     expect(links[2].getAttribute('href')).toBe('/jobs/week');
     expect(links[2].textContent).toContain('My week');
     expect(links[2].classList).not.toContain('controller-shell-nav-item--active');
@@ -65,6 +73,17 @@ describe('TechnicianShell', () => {
     expect(links[1].textContent).toContain('Past jobs');
     expect(links[0].classList).toContain('controller-shell-nav-item--active');
     expect(links[1].classList).not.toContain('controller-shell-nav-item--active');
+  });
+
+  it('shows how many alerts are unread', () => {
+    unread.set(3);
+    const fixture = setup();
+    const badge = (fixture.nativeElement as HTMLElement).querySelector(
+      'a[href="/jobs/alerts"] .controller-shell-nav-item-count',
+    );
+
+    expect(badge?.textContent?.trim()).toBe('3');
+    expect(badge?.getAttribute('aria-label')).toBe('3 unread');
   });
 
   it('signs out through the auth service, once alerts are dealt with', async () => {

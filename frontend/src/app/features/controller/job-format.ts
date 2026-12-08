@@ -46,6 +46,7 @@ export function statusTone(status: JobStatus): 'moving' | 'held' | 'review' | 'd
     case 'SUBMITTED':
       return 'review';
     case 'CLOSED':
+    case 'CANCELLED':
       return 'done';
     default:
       return 'moving';
@@ -75,6 +76,8 @@ export function progressOf(status: JobStatus): number {
       return 0.95;
     case 'CLOSED':
       return 1;
+    case 'CANCELLED':
+      return 0;
   }
 }
 

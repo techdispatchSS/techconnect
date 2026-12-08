@@ -51,4 +51,10 @@ public interface NotificationService {
      * the dispatch is created, and again each time the Controller resends it.
      */
     void sendDispatchNotice(User technician, DispatchNotice notice);
+
+    /**
+     * Reminds a technician that one of their documents expires soon (#92): 30 days before, then 7.
+     * {@code daysLeft} is 0 on the day it expires.
+     */
+    void sendDocumentExpiring(User technician, String documentTitle, java.time.LocalDate expiresOn, long daysLeft);
 }

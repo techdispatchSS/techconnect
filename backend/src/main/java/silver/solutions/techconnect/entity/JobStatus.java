@@ -14,5 +14,7 @@ public enum JobStatus {
     WORK_RESUMED,
     COMPLETE,
     SUBMITTED,
-    CLOSED
+    CLOSED,
+    /** Taken off the technician by a controller before it was finished (#93). */
+    CANCELLED
 }

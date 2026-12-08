@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import silver.solutions.techconnect.dto.request.controller.CloseJobRequest;
+import silver.solutions.techconnect.dto.request.controller.TechnicianNoteRequest;
+import silver.solutions.techconnect.dto.request.controller.WithdrawJobRequest;
 import silver.solutions.techconnect.dto.response.common.PageResponse;
 import silver.solutions.techconnect.dto.response.controller.JobCountsResponse;
 import silver.solutions.techconnect.dto.response.controller.JobDetailResponse;
@@ -83,5 +85,25 @@ public class JobController {
             @Valid @RequestBody(required = false) CloseJobRequest request) {
         jobs.close(id, principal.id(), request == null ? null : request.closingNotes());
         return jobs.detail(id);
+    }
+
+    /** Takes a job off its technician before it is reported (#93). 409 once it is reported or closed. */
+    @PostMapping("/{id}/withdraw")
+    public JobDetailResponse withdraw(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @PathVariable UUID id,
+            @Valid @RequestBody WithdrawJobRequest request) {
+        jobs.withdraw(id, principal.id(), request.reason(), request.reassign());
+        return jobs.detail(id);
+    }
+
+    /** Sends the technician on the job a note (#93). 409 once they are no longer working it. */
+    @PostMapping("/{id}/notes")
+    public ResponseEntity<Void> sendNote(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @PathVariable UUID id,
+            @Valid @RequestBody TechnicianNoteRequest request) {
+        jobs.sendNote(id, principal.id(), request.message());
+        return ResponseEntity.noContent().build();
     }
 }

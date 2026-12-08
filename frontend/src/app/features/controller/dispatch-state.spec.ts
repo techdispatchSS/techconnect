@@ -66,6 +66,16 @@ describe('dispatchState', () => {
     expect(declined.kind).toBe('declined');
     expect(declined.headline).toBe('Every technician declined');
   });
+
+  it('says who a withdrawn job was taken off (#93)', () => {
+    const state = dispatchState(
+      summary({ status: 'WITHDRAWN', pending: 0, acceptedTechnicianName: 'Thabo M' }),
+    );
+
+    expect(state.kind).toBe('withdrawn');
+    expect(state.chip).toBe('Taken off Thabo M');
+    expect(state.detail).toContain('It needs to be dispatched again.');
+  });
 });
 
 describe('what the Controller can do next', () => {
@@ -73,6 +83,7 @@ describe('what the Controller can do next', () => {
     expect(needsNewDispatch(null)).toBe(true);
     expect(needsNewDispatch(summary({ status: 'EXPIRED', pending: 0, noResponse: 3 }))).toBe(true);
     expect(needsNewDispatch(summary({ status: 'EXPIRED', pending: 0, declined: 3 }))).toBe(true);
+    expect(needsNewDispatch(summary({ status: 'WITHDRAWN', pending: 0 }))).toBe(true);
   });
 
   it('follows a dispatch that is still out or has been taken', () => {

@@ -106,6 +106,19 @@ export const routes: Routes = [
         title: 'My week · TechConnect',
       },
       {
+        path: 'alerts',
+        loadComponent: () => import('./features/technician/alerts/alerts').then((m) => m.Alerts),
+        data: { heading: 'Alerts' },
+        title: 'Alerts · TechConnect',
+      },
+      {
+        path: 'documents',
+        loadComponent: () =>
+          import('./features/technician/my-documents/my-documents').then((m) => m.MyDocuments),
+        data: { heading: 'My documents' },
+        title: 'My documents · TechConnect',
+      },
+      {
         path: ':id',
         loadComponent: () =>
           import('./features/technician/technician-job/technician-job').then(

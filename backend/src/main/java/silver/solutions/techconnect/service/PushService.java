@@ -97,6 +97,24 @@ public class PushService {
         }
     }
 
+    /**
+     * One alert to one technician's devices (#93): a job taken off them or changed, a note from
+     * the controller, a document about to expire. Devices only exist for those who turned alerts
+     * on, so this respects the opt-in. Never throws.
+     */
+    public void alert(UUID technicianId, String title, String body, String url) {
+        try {
+            PushSender.PushMessage message = new PushSender.PushMessage(title, body, url);
+            for (PushDevice device : devices.findByUserIdIn(List.of(technicianId))) {
+                if (sender.send(device.getToken(), message) == PushSender.Result.DEAD_TOKEN) {
+                    devices.removeDeadToken(device.getToken());
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("Could not send an alert to technician {}", technicianId, e);
+        }
+    }
+
     private static String body(NotificationService.DispatchNotice notice) {
         return notice.siteAddress() == null
                 ? notice.clientName()

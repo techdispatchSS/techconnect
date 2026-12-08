@@ -206,6 +206,10 @@
           }}.
         }
       </p>
+    } @else if (current.detail.job.status === 'CANCELLED') {
+      <p class="tj-next tj-cancelled" role="status">
+        The controller took this job off you. You don't need to go to it any more.
+      </p>
     } @else if (current.detail.job.status === 'CLOSED') {
       <p class="tj-next">
         Closed{{ current.detail.closedByName ? ' by ' + current.detail.closedByName : '' }}.

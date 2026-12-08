@@ -36,6 +36,7 @@ import {
   UserListFilters,
 } from '../admin.models';
 import { AdminIcon } from '../ui/admin-icon/admin-icon';
+import { ExpiringDocuments } from '../../../shared/expiring-documents/expiring-documents';
 
 interface RoleTab {
   readonly label: string;
@@ -58,6 +59,7 @@ const ROLE_TABS: readonly RoleTab[] = [
 @Component({
   selector: 'app-user-list',
   imports: [
+    ExpiringDocuments,
     DatePipe,
     ReactiveFormsModule,
     MatDialogModule,

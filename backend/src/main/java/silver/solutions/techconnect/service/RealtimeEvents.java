@@ -2,6 +2,7 @@ package silver.solutions.techconnect.service;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -62,6 +63,28 @@ public class RealtimeEvents {
                 job.getDispatchId(),
                 job.getId(),
                 job.getStatus().name()), List.of(job.getTechnicianId().toString()));
+    }
+
+    /** A technician has a new alert: only they hear of it. */
+    public void alertRaised(UUID technicianId) {
+        RealtimeEvent event = new RealtimeEvent(RealtimeEvent.Type.ALERT, null, null, null, null);
+        Runnable push = () -> {
+            try {
+                messaging.convertAndSendToUser(technicianId.toString(), USER_QUEUE, event);
+            } catch (RuntimeException e) {
+                log.warn("Could not push an alert to technician {}", technicianId, e);
+            }
+        };
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            push.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                push.run();
+            }
+        });
     }
 
     private void send(RealtimeEvent event, List<String> technicians) {

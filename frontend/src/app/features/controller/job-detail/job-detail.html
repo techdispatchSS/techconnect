@@ -383,6 +383,94 @@
           </button>
         </div>
       </section>
+    } @else if (isActive()) {
+      <section class="controller-card jd-section jd-act">
+        <h6 class="jd-title">Message {{ job.technicianName }}</h6>
+        <p class="jd-text">
+          A short note reaches their phone and their alerts at once: a changed gate code, a customer
+          who called, a reason to hurry.
+        </p>
+        <label class="controller-field">
+          <span>Note</span>
+          <textarea
+            id="jd-note"
+            class="controller-input"
+            rows="2"
+            maxlength="500"
+            [formControl]="noteText"
+          ></textarea>
+        </label>
+        @if (noteError(); as message) {
+          <p class="jd-error" role="alert">{{ message }}</p>
+        }
+        @if (noteSent()) {
+          <p class="jd-hint" role="status">Sent. It's on the incident's event log too.</p>
+        }
+        <div>
+          <button
+            type="button"
+            class="controller-btn controller-btn-secondary"
+            [disabled]="noteSending()"
+            (click)="sendNote()"
+          >
+            {{ noteSending() ? 'Sending…' : 'Send note' }}
+          </button>
+        </div>
+      </section>
+
+      <section class="controller-card jd-section jd-act">
+        <h6 class="jd-title">Take the job off {{ job.technicianName }}</h6>
+        <p class="jd-text">
+          They are told at once that they don't need to go. The incident goes back to be dispatched
+          again. This can't be undone.
+        </p>
+        <label class="controller-field">
+          <span>Why (they'll see this)</span>
+          <input
+            id="jd-withdraw-reason"
+            class="controller-input"
+            maxlength="500"
+            [formControl]="withdrawReason"
+          />
+        </label>
+        @if (withdrawError(); as message) {
+          <p class="jd-error" role="alert">{{ message }}</p>
+        }
+        <div class="jd-act-buttons">
+          <button
+            type="button"
+            class="controller-btn controller-btn-primary"
+            [disabled]="withdrawing()"
+            (click)="withdraw(true)"
+          >
+            Send to someone else
+          </button>
+          <button
+            type="button"
+            class="controller-btn controller-btn-secondary"
+            [disabled]="withdrawing()"
+            (click)="withdraw(false)"
+          >
+            Back to the queue
+          </button>
+        </div>
+      </section>
+    } @else if (isCancelled()) {
+      <section class="controller-card jd-section">
+        <h6 class="jd-title">Taken off the technician</h6>
+        <p class="jd-text">
+          {{ job.technicianName }} was taken off this job{{
+            cancelReason() ? ': ' + cancelReason() : '.'
+          }}
+        </p>
+        <div>
+          <a
+            class="controller-btn controller-btn-secondary"
+            [routerLink]="['/incidents', 'progress', job.incidentId]"
+            >Open the incident</a
+          >
+        </div>
+      </section>
     } @else if (isClosed()) {
       <section class="controller-card jd-section">
         <h6 class="jd-title">Closed</h6>

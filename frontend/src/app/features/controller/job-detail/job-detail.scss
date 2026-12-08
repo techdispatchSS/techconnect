@@ -259,6 +259,12 @@
   border-left: 2px solid var(--controller-color-accent);
 }
 
+.jd-act-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .jd-hint {
   display: block;
   font-size: 12px;

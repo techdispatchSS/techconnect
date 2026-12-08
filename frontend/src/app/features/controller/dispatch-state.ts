@@ -11,7 +11,9 @@ export type DispatchStateKind =
   /** The window passed with nobody taking it. */
   | 'expired'
   /** Everyone it was sent to said no. */
-  | 'declined';
+  | 'declined'
+  /** Accepted, then a controller took it off the technician (#93). */
+  | 'withdrawn';
 
 export interface DispatchState {
   readonly kind: DispatchStateKind;
@@ -68,6 +70,18 @@ export function dispatchState(summary: DispatchSummary | null): DispatchState {
           };
     }
 
+    case 'WITHDRAWN':
+      return {
+        kind: 'withdrawn',
+        chip: summary.acceptedTechnicianName
+          ? `Taken off ${summary.acceptedTechnicianName}`
+          : 'Taken off the technician',
+        headline: summary.acceptedTechnicianName
+          ? `Taken off ${summary.acceptedTechnicianName}`
+          : 'Taken off the technician',
+        detail: `${sent}. It needs to be dispatched again.`,
+      };
+
     default: {
       const parts: string[] = [];
       if (summary.declined > 0) {
@@ -87,7 +101,7 @@ export function dispatchState(summary: DispatchSummary | null): DispatchState {
 /** Whether the primary action should create a new dispatch rather than open the existing one. */
 export function needsNewDispatch(summary: DispatchSummary | null): boolean {
   const kind = dispatchState(summary).kind;
-  return kind === 'none' || kind === 'expired' || kind === 'declined';
+  return kind === 'none' || kind === 'expired' || kind === 'declined' || kind === 'withdrawn';
 }
 
 /** Whether a notification can still usefully be resent: sent, unanswered, and not yet lapsed. */

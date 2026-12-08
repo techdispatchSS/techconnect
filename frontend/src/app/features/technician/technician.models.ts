@@ -1,4 +1,5 @@
 import { JobDetail, JobStatus, ReturnVisit } from '../controller/controller.models';
+import { DocumentKind } from '../../shared/expiring-documents/expiring-documents';
 
 /** PRD §8.5 — ON_JOB is set by the system on accepting a dispatch, never by the technician. */
 export type TechnicianStatus = 'AVAILABLE' | 'ON_JOB' | 'OFFLINE';
@@ -170,4 +171,55 @@ export interface TicketFile {
   readonly contentType: string | null;
   readonly size: number;
   readonly url: string;
+}
+
+/** What an alert is about (#93, and #92's expiry reminders). */
+export type TechnicianAlertType =
+  'JOB_CANCELLED' | 'JOB_REASSIGNED' | 'JOB_CHANGED' | 'CONTROLLER_NOTE' | 'DOCUMENT_EXPIRING';
+
+/** Something the technician was told. Tapping it opens the job, or their documents. */
+export interface TechnicianAlert {
+  id: string;
+  type: TechnicianAlertType;
+  title: string;
+  body: string | null;
+  jobId: string | null;
+  documentId: string | null;
+  createdAt: string;
+  read: boolean;
+}
+
+/** Their recent alerts, newest first, and how many they haven't read. */
+export interface TechnicianAlerts {
+  unread: number;
+  alerts: TechnicianAlert[];
+}
+
+/** One of the technician's current documents (#92). */
+export interface TechnicianDocument {
+  id: string;
+  /** Uploaded by them, or carried over from their application. */
+  source: 'UPLOADED' | 'APPLICATION';
+  kind: DocumentKind;
+  title: string;
+  manufacturer: string | null;
+  /** The last day it is valid (yyyy-MM-dd), or null when it does not expire. */
+  expiresOn: string | null;
+  /** Counted in their own time zone; negative once expired. */
+  daysLeft: number | null;
+  state: 'NO_EXPIRY' | 'VALID' | 'EXPIRING' | 'EXPIRED';
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedAt: string;
+}
+
+/** What the technician says about a document they upload. */
+export interface DocumentUpload {
+  kind: DocumentKind;
+  title: string;
+  manufacturer: string | null;
+  expiresOn: string | null;
+  /** The document this renews, if any. */
+  renews: TechnicianDocument | null;
 }

@@ -11,5 +11,9 @@ public enum IncidentEventType {
     DISPATCH_EXPIRED,
     INCIDENT_CLOSED,
     /** A technician reported that the work needs another visit (#90). */
-    RETURN_VISIT_REQUESTED
+    RETURN_VISIT_REQUESTED,
+    /** A controller took the job off its technician (#93). */
+    JOB_WITHDRAWN,
+    /** A controller sent the technician on the job a note (#93). */
+    TECHNICIAN_NOTE_SENT
 }

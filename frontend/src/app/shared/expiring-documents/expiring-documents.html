@@ -1,0 +1,28 @@
+@if (documents().length > 0) {
+  <section class="xd" aria-labelledby="xd-title">
+    <h6 id="xd-title" class="xd-title">
+      Documents needing attention
+      <span class="xd-count">
+        @if (expiredCount() > 0) {
+          {{ expiredCount() }} expired ·
+        }
+        {{ documents().length - expiredCount() }} expiring within 30 days
+      </span>
+    </h6>
+    <ul class="xd-list">
+      @for (d of documents(); track d.documentId) {
+        <li class="xd-item" [class.xd-item--expired]="d.expired">
+          <span class="xd-who">{{ d.technicianName }}</span>
+          <span class="xd-what"
+            >{{ d.title }}
+            @if (d.manufacturer) {
+              ({{ d.manufacturer }})
+            }
+            · {{ kindLabels[d.kind] }}</span
+          >
+          <span class="xd-when">{{ expiryLabel(d.daysLeft) }}</span>
+        </li>
+      }
+    </ul>
+  </section>
+}

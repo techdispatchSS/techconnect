@@ -193,7 +193,9 @@ public class ReportService {
 
     private static ReportResponse.Dispatching dispatching(
             List<Dispatch> sent, Map<UUID, List<DispatchResponse>> byDispatch) {
-        long accepted = sent.stream().filter(d -> d.getStatus() == DispatchStatus.ACCEPTED).count();
+        // A withdrawn dispatch (#93) was taken before the controller took it back: still accepted.
+        long accepted = sent.stream().filter(d -> d.getStatus() == DispatchStatus.ACCEPTED
+                || d.getStatus() == DispatchStatus.WITHDRAWN).count();
         long expired = sent.stream().filter(d -> d.getStatus() == DispatchStatus.EXPIRED).count();
 
         List<DispatchResponse> all = byDispatch.values().stream().flatMap(List::stream).toList();

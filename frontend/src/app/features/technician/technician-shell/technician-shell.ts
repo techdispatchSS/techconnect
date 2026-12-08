@@ -1,6 +1,7 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   Component,
+  DestroyRef,
   OnInit,
   ViewEncapsulation,
   computed,
@@ -8,7 +9,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -21,6 +22,7 @@ import { ChangePasswordDialog } from '../../../layout/change-password-dialog/cha
 import { ProfileDialog } from '../../../layout/profile-dialog/profile-dialog';
 import { InstallButton } from '../../../shared/install-button/install-button';
 import { Logo } from '../../../shared/logo/logo';
+import { TechnicianAlertsService } from '../alerts/technician-alerts.service';
 import { JobAlertsService } from '../job-alerts/job-alerts.service';
 import { JobSyncService } from '../offline/job-sync.service';
 
@@ -46,6 +48,8 @@ export class TechnicianShell implements OnInit {
   private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly themeService = inject(ThemeService);
   private readonly alerts = inject(JobAlertsService);
+  private readonly inbox = inject(TechnicianAlertsService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly sync = inject(JobSyncService);
 
   readonly theme = this.themeService.theme;
@@ -88,13 +92,18 @@ export class TechnicianShell implements OnInit {
    * Which sidebar item is lit. A job's own screen counts as My jobs, wherever it was opened
    * from, so the rail never goes dark.
    */
-  readonly section = computed(() =>
-    (this.currentUrl() ?? '').startsWith('/jobs/past')
-      ? 'past'
-      : (this.currentUrl() ?? '').startsWith('/jobs/week')
-        ? 'week'
-        : 'current',
-  );
+  readonly section = computed(() => {
+    const url = this.currentUrl() ?? '';
+    for (const section of ['past', 'week', 'alerts', 'documents'] as const) {
+      if (url.startsWith(`/jobs/${section}`)) {
+        return section;
+      }
+    }
+    return 'current';
+  });
+
+  /** Unread alerts (#93), on the rail. */
+  readonly unreadAlerts = this.inbox.unread;
 
   readonly heading = computed(() => {
     this.currentUrl();
@@ -110,6 +119,7 @@ export class TechnicianShell implements OnInit {
     // confirm the session once here so a dead one lands on the login screen immediately.
     this.account.me().subscribe({ error: () => undefined });
     void this.alerts.start();
+    this.inbox.watch().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
   toggleTheme(): void {

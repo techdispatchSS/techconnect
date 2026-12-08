@@ -64,6 +64,28 @@
           <span>Past jobs</span>
         </span>
       </a>
+      <a
+        routerLink="/jobs/week"
+        class="controller-shell-nav-item"
+        [class.controller-shell-nav-item--active]="section() === 'week'"
+        [attr.aria-current]="section() === 'week' ? 'page' : null"
+        (click)="closeSidebarOnHandset()"
+      >
+        <span class="controller-shell-nav-item-main">
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path d="M5 19V11M10 19V6M15 19v-5M20 19V9" />
+          </svg>
+          <span>My week</span>
+        </span>
+      </a>
     </nav>
 
     <button

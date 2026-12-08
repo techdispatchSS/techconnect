@@ -61,7 +61,10 @@
     }
   </div>
 
-  <h4 class="jr-subtitle">Parts used</h4>
+  <h4 class="jr-subtitle">Parts and materials</h4>
+  <p class="jr-hint">
+    Everything fitted or used, for billing. Photograph a replaced part's serial plate above.
+  </p>
   <div class="jr-parts" formArrayName="parts">
     @for (part of parts.controls; track part; let i = $index) {
       <fieldset class="jr-part" [formGroupName]="i">
@@ -99,6 +102,19 @@
             />
           </div>
           <div class="controller-field">
+            <label [for]="'jr-part-number-' + i">Part no. (optional)</label>
+            <input
+              class="controller-input"
+              type="text"
+              maxlength="128"
+              appTrimOnBlur
+              formControlName="partNumber"
+              [id]="'jr-part-number-' + i"
+            />
+          </div>
+        </div>
+        <div class="jr-part-row">
+          <div class="controller-field">
             <label [for]="'jr-part-serial-' + i">Serial no. (optional)</label>
             <input
               class="controller-input"
@@ -132,6 +148,50 @@
     >
       Add a part
     </button>
+  }
+
+  <h4 class="jr-subtitle">Is the work finished?</h4>
+  <div class="jr-outcome" role="radiogroup" aria-label="Is the work finished?">
+    <label class="jr-check">
+      <input type="radio" value="DONE" formControlName="outcome" />
+      Yes, the work is finished
+    </label>
+    <label class="jr-check">
+      <input type="radio" value="RETURN" formControlName="outcome" />
+      No, a return visit is needed
+    </label>
+  </div>
+  @if (form.controls.outcome.value === 'RETURN') {
+    <div class="controller-field">
+      <label for="jr-return-reason">Why?</label>
+      <select
+        id="jr-return-reason"
+        class="controller-input"
+        formControlName="returnReason"
+        [class.jr-input--bad]="returnTried() && !form.controls.returnReason.value"
+      >
+        <option value="" disabled>Choose a reason</option>
+        @for (reason of returnReasons; track reason[0]) {
+          <option [value]="reason[0]">{{ reason[1] }}</option>
+        }
+      </select>
+    </div>
+    <div class="controller-field">
+      <label for="jr-return-notes">What does the next visit need?</label>
+      <textarea
+        id="jr-return-notes"
+        class="controller-input"
+        rows="3"
+        maxlength="2000"
+        formControlName="returnNotes"
+        placeholder="The part on order, who to call for access, the skills needed."
+        [class.jr-input--bad]="returnTried() && returnVisitProblem() !== null"
+      ></textarea>
+      <p class="jr-hint">
+        The customer still signs for this visit. The controller sees it flagged and sends someone
+        back.
+      </p>
+    </div>
   }
 
   <h4 class="jr-subtitle">Customer sign-off</h4>

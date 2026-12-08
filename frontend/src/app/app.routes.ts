@@ -100,6 +100,12 @@ export const routes: Routes = [
         title: 'Past jobs · TechConnect',
       },
       {
+        path: 'week',
+        loadComponent: () => import('./features/technician/my-week/my-week').then((m) => m.MyWeek),
+        data: { heading: 'My week' },
+        title: 'My week · TechConnect',
+      },
+      {
         path: ':id',
         loadComponent: () =>
           import('./features/technician/technician-job/technician-job').then(

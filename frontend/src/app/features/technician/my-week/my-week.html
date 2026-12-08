@@ -1,0 +1,92 @@
+<section class="mw-section" aria-labelledby="mw-title">
+  <h2 id="mw-title" class="mw-title">My week</h2>
+
+  @if (week(); as w) {
+    <div class="mw-periods">
+      @for (period of w.periods; track period.key) {
+        <article class="controller-card mw-period" [attr.aria-label]="labels[period.key]">
+          <header class="mw-period-head">
+            <h3 class="mw-period-title">{{ labels[period.key] }}</h3>
+            <span class="mw-dates">
+              @if (sameDay(period)) {
+                {{ period.from | date: 'd MMM' }}
+              } @else {
+                {{ period.from | date: 'd MMM' }} – {{ period.to | date: 'd MMM' }}
+              }
+            </span>
+          </header>
+          <dl class="mw-figures">
+            <div>
+              <dt>Jobs</dt>
+              <dd>{{ period.jobs }}</dd>
+            </div>
+            <div>
+              <dt>Closed</dt>
+              <dd>{{ period.jobsClosed }}</dd>
+            </div>
+            <div>
+              <dt>On site</dt>
+              <dd>{{ hours(period.onSiteHours) }}</dd>
+            </div>
+            <div>
+              <dt>Travelling</dt>
+              <dd>{{ hours(period.travelHours) }}</dd>
+            </div>
+            <div>
+              <dt>Distance</dt>
+              <dd>{{ km(period.distanceKm) }}</dd>
+            </div>
+            <div>
+              <dt>Offers taken</dt>
+              <dd>{{ period.accepted }} of {{ period.offers }}</dd>
+            </div>
+          </dl>
+        </article>
+      }
+    </div>
+
+    <article class="controller-card mw-track" aria-labelledby="mw-track-title">
+      <h3 id="mw-track-title" class="mw-period-title">Your track record</h3>
+      <p class="mw-points">
+        <strong>{{ w.trackRecord.points }}</strong> of {{ w.trackRecord.maxPoints }} points
+      </p>
+      <p class="mw-hint">
+        Part of where you come in the controller's list when a job is sent out, with your skills,
+        whether you're available and how close you are.
+      </p>
+      <dl class="mw-figures">
+        <div>
+          <dt>Offers taken, last {{ w.trackRecord.days }} days</dt>
+          <dd>
+            {{ w.trackRecord.offersAccepted }} of {{ w.trackRecord.offersSettled }}
+            @if (w.trackRecord.acceptancePercent !== null) {
+              ({{ w.trackRecord.acceptancePercent | number: '1.0-1' }}%)
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Jobs closed</dt>
+          <dd>{{ w.trackRecord.jobsClosed }}</dd>
+        </div>
+      </dl>
+      @if (w.trackRecord.acceptancePercent === null) {
+        <p class="mw-hint">
+          Offers count once you've answered {{ w.trackRecord.minOffersToJudge }}; until then they
+          count as average.
+        </p>
+      }
+    </article>
+    <p class="mw-hint">
+      Jobs are counted in the week you accepted them, as the controller's reports count them.
+    </p>
+  } @else if (loadFailed()) {
+    <p class="mw-empty">
+      Couldn't load your figures.
+      <button type="button" class="controller-btn controller-btn-ghost" (click)="load()">
+        Try again
+      </button>
+    </p>
+  } @else if (loading()) {
+    <p class="mw-empty">Loading…</p>
+  }
+</section>

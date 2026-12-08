@@ -2,6 +2,7 @@ package silver.solutions.techconnect.integration.freshdesk;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -17,10 +18,12 @@ import silver.solutions.techconnect.entity.FreshdeskUpdate.Event;
 import silver.solutions.techconnect.entity.Incident;
 import silver.solutions.techconnect.entity.Job;
 import silver.solutions.techconnect.entity.JobStatus;
+import silver.solutions.techconnect.entity.PartUsed;
 import silver.solutions.techconnect.entity.User;
 import silver.solutions.techconnect.integration.freshdesk.FreshdeskProperties.PushMode;
 import silver.solutions.techconnect.repository.FreshdeskUpdateRepository;
 import silver.solutions.techconnect.repository.IncidentRepository;
+import silver.solutions.techconnect.repository.PartUsedRepository;
 import silver.solutions.techconnect.repository.UserRepository;
 
 /**
@@ -40,6 +43,7 @@ public class FreshdeskUpdateService {
     private final FreshdeskUpdateRepository updates;
     private final IncidentRepository incidents;
     private final UserRepository users;
+    private final PartUsedRepository parts;
     private final FreshdeskProperties properties;
     private final boolean live;
 
@@ -47,11 +51,13 @@ public class FreshdeskUpdateService {
             FreshdeskUpdateRepository updates,
             IncidentRepository incidents,
             UserRepository users,
+            PartUsedRepository parts,
             FreshdeskProperties properties,
             ObjectProvider<FreshdeskUpdateSender> sender) {
         this.updates = updates;
         this.incidents = incidents;
         this.users = users;
+        this.parts = parts;
         this.properties = properties;
         // Live only when there is a live connection to send through; asked for LIVE without one,
         // updates are still recorded, as demo, rather than queueing up for a sender that never runs.
@@ -103,14 +109,52 @@ public class FreshdeskUpdateService {
                     who + " finished the work on site. Report to follow.");
             case SUBMITTED -> record(incident, Event.REPORT_SUBMITTED, Action.NOTE, report(job, who));
             case CLOSED -> {
-                record(incident, Event.JOB_CLOSED, Action.NOTE, "Closed in TechConnect by " + who
-                        + (reason == null ? "." : ": " + reason));
-                record(incident, Event.JOB_CLOSED, Action.RESOLVE, null);
+                List<String> lines = new ArrayList<>();
+                if (job.getReturnVisitReason() != null) {
+                    // The visit is done, the work isn't: the ticket stays open for the return visit.
+                    lines.add("Visit closed in TechConnect by " + who + (reason == null ? "." : ": " + reason));
+                    lines.add("A return visit is still needed (" + job.getReturnVisitReason().label().toLowerCase()
+                            + ").");
+                } else {
+                    lines.add("Closed in TechConnect by " + who + (reason == null ? "." : ": " + reason));
+                }
+                partsUsed(job, lines);
+                record(incident, Event.JOB_CLOSED, Action.NOTE, String.join("\n", lines));
+                if (job.getReturnVisitReason() == null) {
+                    record(incident, Event.JOB_CLOSED, Action.RESOLVE, null);
+                }
             }
         }
     }
 
-    private static String report(Job job, String who) {
+    /** "Parts used:" and one line a part, when any were (#89). */
+    private void partsUsed(Job job, List<String> lines) {
+        List<PartUsed> used = parts.findByJobId(job.getId()).stream()
+                .sorted(Comparator.comparing(PartUsed::getCreatedAt))
+                .toList();
+        if (used.isEmpty()) {
+            return;
+        }
+        lines.add("Parts used:");
+        for (PartUsed part : used) {
+            lines.add("- " + describe(part));
+        }
+    }
+
+    /** "2 x PoE switch (part no. DS-3E0105P, serial SN-1)", as billing reads it. */
+    public static String describe(PartUsed part) {
+        List<String> numbers = new ArrayList<>();
+        if (part.getPartNumber() != null) {
+            numbers.add("part no. " + part.getPartNumber());
+        }
+        if (part.getSerialNumber() != null) {
+            numbers.add("serial " + part.getSerialNumber());
+        }
+        return part.getQuantity() + " x " + part.getPartName()
+                + (numbers.isEmpty() ? "" : " (" + String.join(", ", numbers) + ")");
+    }
+
+    private String report(Job job, String who) {
         List<String> lines = new ArrayList<>();
         lines.add("Technician's report from " + who + ":");
         line(lines, "Resolution", job.getResolutionNotes());
@@ -119,6 +163,11 @@ public class FreshdeskUpdateService {
         BigDecimal hours = job.getLabourHours();
         if (hours != null) {
             lines.add("Labour: " + hours.stripTrailingZeros().toPlainString() + " h");
+        }
+        partsUsed(job, lines);
+        if (job.getReturnVisitReason() != null) {
+            lines.add("Return visit needed: " + job.getReturnVisitReason().label()
+                    + (job.getReturnVisitNotes() == null ? "" : ". " + job.getReturnVisitNotes()));
         }
         return String.join("\n", lines);
     }

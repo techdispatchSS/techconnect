@@ -78,6 +78,23 @@ public class Incident {
     @Column(name = "access_notes")
     private String accessNotes;
 
+    /**
+     * A visit asked for another one (#90): which job, why, and when. Cleared once a follow-up is
+     * dispatched; until then the queue flags the incident.
+     */
+    @Column(name = "return_visit_job_id")
+    private UUID returnVisitJobId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "return_visit_reason")
+    private ReturnVisitReason returnVisitReason;
+
+    @Column(name = "return_visit_notes")
+    private String returnVisitNotes;
+
+    @Column(name = "return_visit_requested_at")
+    private Instant returnVisitRequestedAt;
+
     @Column(name = "sla_due_at")
     private Instant slaDueAt;
 

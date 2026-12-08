@@ -75,6 +75,7 @@ export function withPending(
           recommendations: item.report.recommendations,
           labourHours: item.report.labourHours,
           parts: item.report.parts.map((part) => ({ ...part })),
+          returnVisit: item.report.returnVisit ?? null,
           signOff: {
             customerName: item.report.signOff.customerName,
             // The signature is on the phone, not the server, until the report is sent.

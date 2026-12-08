@@ -51,6 +51,28 @@ export interface Incident {
   hasDispatch: boolean;
   /** Where the latest dispatch stands — who it went to and who has answered. Null if none sent. */
   dispatch: DispatchSummary | null;
+  /** Set while a visit has asked for a return visit and none has been dispatched (#90). */
+  returnVisit: IncidentReturnVisit | null;
+}
+
+/** Why someone has to go back to site (#90). */
+export type ReturnVisitReason = 'PARTS' | 'ACCESS' | 'SPECIALIST' | 'OTHER';
+
+export const RETURN_VISIT_LABELS: Readonly<Record<ReturnVisitReason, string>> = {
+  PARTS: 'Waiting for parts',
+  ACCESS: 'No access to site',
+  SPECIALIST: 'Needs a specialist',
+  OTHER: 'Other',
+};
+
+export interface ReturnVisit {
+  reason: ReturnVisitReason;
+  notes: string;
+}
+
+export interface IncidentReturnVisit extends ReturnVisit {
+  jobId: string;
+  requestedAt: string;
 }
 
 /** Mirrors the backend `DispatchSummary`: the state a ticket shows after a dispatch goes out. */
@@ -98,14 +120,26 @@ export interface IncidentListFilters {
 export interface TechnicianCandidate {
   id: string;
   name: string;
+  /** Out of 100: the four parts of scoreBreakdown added up. */
   score: number;
+  scoreBreakdown: ScoreBreakdown;
   distanceKm: number | null;
   latitude: number | null;
   longitude: number | null;
   matchedSkills: number;
   totalRequiredSkills: number;
   completedJobCount: number;
+  /** Share of settled offers accepted over the last 90 days; null until there are enough. */
+  acceptRatePercent: number | null;
   status: TechnicianAvailability;
+}
+
+/** Skills (up to 40), availability (35), track record (15) and distance (10). */
+export interface ScoreBreakdown {
+  skills: number;
+  availability: number;
+  trackRecord: number;
+  distance: number;
 }
 
 export interface CreateDispatchRequest {
@@ -172,7 +206,8 @@ export interface IncidentEvent {
     | 'DISPATCH_ACCEPTED'
     | 'DISPATCH_DECLINED'
     | 'DISPATCH_EXPIRED'
-    | 'INCIDENT_CLOSED';
+    | 'INCIDENT_CLOSED'
+    | 'RETURN_VISIT_REQUESTED';
   actorName: string | null;
   summary: string;
   at: string;
@@ -312,7 +347,7 @@ export interface JobDetail {
   rootCause: string | null;
   recommendations: string | null;
   labourHours: number | null;
-  parts: { name: string; quantity: number; serialNumber: string | null }[];
+  parts: JobPart[];
   closingNotes: string | null;
   closedByName: string | null;
   /** Oldest first. */
@@ -323,9 +358,20 @@ export interface JobDetail {
   /** Null until the report is in, and for a demo report. */
   signOff: JobSignOff | null;
   travel: JobTravel;
+  /** Set when the technician said the work needs another visit (#90). */
+  returnVisit: ReturnVisit | null;
 }
 
-export type PhotoPhase = 'BEFORE' | 'AFTER';
+/** A part or material used on the job (#89). */
+export interface JobPart {
+  name: string;
+  quantity: number;
+  serialNumber: string | null;
+  partNumber: string | null;
+}
+
+/** Before and after the work, or a replaced part's serial plate (#89). */
+export type PhotoPhase = 'BEFORE' | 'AFTER' | 'PART';
 
 export interface JobPhoto {
   id: string;

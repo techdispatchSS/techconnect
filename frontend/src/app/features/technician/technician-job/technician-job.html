@@ -201,7 +201,9 @@
         @if (waiting() > 0) {
           Report saved on this phone. It will be sent with your other changes when you have signal.
         } @else {
-          Report submitted. The controller will review it and close the job.
+          Report submitted. The controller will review it and close the job{{
+            current.detail.returnVisit ? ', and arrange the return visit' : ''
+          }}.
         }
       </p>
     } @else if (current.detail.job.status === 'CLOSED') {
@@ -349,15 +351,22 @@
           <dt>Labour hours</dt>
           <dd>{{ current.detail.labourHours }}</dd>
           @if (current.detail.parts.length > 0) {
-            <dt>Parts used</dt>
+            <dt>Parts and materials</dt>
             @for (part of current.detail.parts; track $index) {
               <dd>
                 {{ part.quantity }} × {{ part.name }}
+                @if (part.partNumber) {
+                  <span class="tj-why">Part no. {{ part.partNumber }}</span>
+                }
                 @if (part.serialNumber) {
                   <span class="tj-why">Serial {{ part.serialNumber }}</span>
                 }
               </dd>
             }
+          }
+          @if (current.detail.returnVisit; as rv) {
+            <dt>Return visit needed</dt>
+            <dd>{{ returnLabels[rv.reason] }}: {{ rv.notes }}</dd>
           }
           @if (current.detail.signOff; as signOff) {
             <dt>Customer sign-off</dt>

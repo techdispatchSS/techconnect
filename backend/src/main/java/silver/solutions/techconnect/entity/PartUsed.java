@@ -35,6 +35,10 @@ public class PartUsed {
     @Column(name = "serial_number")
     private String serialNumber;
 
+    /** The supplier's or catalogue part number, for billing (#89). */
+    @Column(name = "part_number")
+    private String partNumber;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 }

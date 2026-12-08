@@ -23,6 +23,7 @@ import {
   PRIORITY_LABELS,
   QUEUE_TABS,
   QueueTab,
+  RETURN_VISIT_LABELS,
 } from '../controller.models';
 import {
   DispatchState,
@@ -65,6 +66,7 @@ export class IncidentQueue implements OnInit {
 
   readonly tabs = QUEUE_TABS;
   readonly priorityLabels = PRIORITY_LABELS;
+  readonly returnLabels = RETURN_VISIT_LABELS;
   readonly priorities: IncidentPriority[] = ['HIGH', 'MEDIUM', 'LOW'];
 
   readonly activeTab = signal<QueueTab>('New');
@@ -259,11 +261,16 @@ export class IncidentQueue implements OnInit {
     }
     // A dispatch still out, or already taken, is followed on the progress page; one that
     // lapsed (or was refused by everyone) needs a fresh dispatch rather than a status page.
-    const segment = needsNewDispatch(incident.dispatch) ? 'dispatch' : 'progress';
+    // A return visit (#90) is a new dispatch, though the last one was taken.
+    const segment =
+      incident.returnVisit || needsNewDispatch(incident.dispatch) ? 'dispatch' : 'progress';
     this.router.navigate(['/incidents', segment, incident.id]);
   }
 
   actionLabel(incident: Incident): string {
+    if (incident.returnVisit) {
+      return 'Dispatch return visit';
+    }
     if (!incident.dispatch) {
       return 'Create dispatch';
     }

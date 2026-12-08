@@ -16,14 +16,14 @@
               <img
                 class="jp-thumb"
                 [src]="photo.localUrl"
-                [alt]="(phase === 'BEFORE' ? 'Before' : 'After') + ' photo ' + ($index + 1)"
+                [alt]="phaseName(phase) + ' photo ' + ($index + 1)"
               />
               <span class="jp-flag">Not sent yet</span>
             } @else {
               <app-auth-image
                 class="jp-thumb"
                 [src]="photoUrl(photo)"
-                [alt]="(phase === 'BEFORE' ? 'Before' : 'After') + ' photo ' + ($index + 1)"
+                [alt]="phaseName(phase) + ' photo ' + ($index + 1)"
               />
             }
             @if (photo.takenAfterWork) {
@@ -119,9 +119,37 @@
     </div>
   }
 
+  @if (showPart()) {
+    <div class="jp-phase">
+      <h4 class="jp-subtitle">
+        Replaced parts
+        <span class="jp-count">{{
+          partPhotos().length === 0 ? 'optional' : partPhotos().length + ' of ' + maxPart
+        }}</span>
+      </h4>
+      <ng-container
+        *ngTemplateOutlet="photoGrid; context: { $implicit: partPhotos(), phase: 'PART' }"
+      />
+      @if (canAddPart() && !locked()) {
+        <ng-container
+          *ngTemplateOutlet="
+            addPhoto;
+            context: { phase: 'PART', label: 'Photograph a serial plate' }
+          "
+        />
+      }
+    </div>
+  }
+
   @if (cameraFor(); as phase) {
     <app-camera-capture
-      [label]="phase === 'BEFORE' ? 'Before the work' : 'After the work'"
+      [label]="
+        phase === 'PART'
+          ? 'Serial plate'
+          : phase === 'BEFORE'
+            ? 'Before the work'
+            : 'After the work'
+      "
       (taken)="photographed(phase, $event)"
       (cancelled)="cameraFor.set(null)"
       (unavailable)="cameraFailed()"

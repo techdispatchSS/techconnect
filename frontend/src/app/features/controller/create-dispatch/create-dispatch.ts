@@ -7,7 +7,13 @@ import { debounceTime, distinctUntilChanged, interval, switchMap, tap } from 'rx
 
 import { ControllerApiService } from '../controller-api.service';
 import { needsNewDispatch } from '../dispatch-state';
-import { DispatchType, Incident, PRIORITY_LABELS, TechnicianCandidate } from '../controller.models';
+import {
+  DispatchType,
+  Incident,
+  PRIORITY_LABELS,
+  RETURN_VISIT_LABELS,
+  TechnicianCandidate,
+} from '../controller.models';
 import { TechnicianMap } from '../technician-map/technician-map';
 import { Skeleton } from '../../../shared/skeleton/skeleton';
 
@@ -111,6 +117,7 @@ export class CreateDispatch implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
 
   readonly priorityLabels = PRIORITY_LABELS;
+  readonly returnLabels = RETURN_VISIT_LABELS;
 
   private readonly incidentId = this.route.snapshot.paramMap.get('incidentId')!;
 
@@ -262,8 +269,9 @@ export class CreateDispatch implements OnInit, OnDestroy {
       next: (incident) => {
         // Already sent (and still out, or taken): there is nothing to create here. Show where
         // it stands instead of a form whose send button would only be refused. `replaceUrl` so
-        // the browser's Back button doesn't land on this form again.
-        if (!needsNewDispatch(incident.dispatch)) {
+        // the browser's Back button doesn't land on this form again. A return visit (#90) is a
+        // new dispatch, though the last one was taken.
+        if (!incident.returnVisit && !needsNewDispatch(incident.dispatch)) {
           void this.router.navigate(['/incidents/progress', incident.id], { replaceUrl: true });
           return;
         }
@@ -274,6 +282,14 @@ export class CreateDispatch implements OnInit, OnDestroy {
           siteContact: incident.contactName
             ? `${incident.contactName}${incident.contactPhone ? ' · ' + incident.contactPhone : ''}`
             : '',
+          // A return visit (#90) goes out with why, so the technician arrives knowing.
+          ...(incident.returnVisit
+            ? {
+                notesForTechnician:
+                  `Return visit (${RETURN_VISIT_LABELS[incident.returnVisit.reason].toLowerCase()}): ` +
+                  incident.returnVisit.notes,
+              }
+            : {}),
         });
       },
       error: () => this.loadFailed.set(true),
@@ -355,6 +371,21 @@ export class CreateDispatch implements OnInit, OnDestroy {
 
   scoreBarStyle(score: number): Record<string, string> {
     return { width: `${score}%` };
+  }
+
+  /** How the score was made up, shown on hover and read out by screen readers. */
+  scoreExplanation(tech: TechnicianCandidate): string {
+    const b = tech.scoreBreakdown;
+    const accepts =
+      tech.acceptRatePercent === null
+        ? 'too few offers yet to judge'
+        : `${tech.acceptRatePercent}% of offers accepted`;
+    const closed = `${tech.completedJobCount} closed job${tech.completedJobCount === 1 ? '' : 's'}`;
+    return (
+      `Score ${tech.score} of 100: skills ${b.skills}/40, availability ${b.availability}/35, ` +
+      `track record ${b.trackRecord}/15 (${accepts}, ${closed}), ` +
+      `distance ${b.distance}/10`
+    );
   }
 
   submit(): void {

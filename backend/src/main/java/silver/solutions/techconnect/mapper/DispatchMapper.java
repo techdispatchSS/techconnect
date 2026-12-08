@@ -33,7 +33,9 @@ public class DispatchMapper {
             BigDecimal incidentLng,
             int matchedSkills,
             int totalRequiredSkills,
-            long completedJobCount) {
+            long completedJobCount,
+            long offersSettled,
+            long offersAccepted) {
 
         Double distanceKm = distanceBetween(
                 profile == null ? null : profile.getLastLatitude(),
@@ -41,34 +43,27 @@ public class DispatchMapper {
                 incidentLat, incidentLng);
 
         TechnicianStatus status = profile == null ? TechnicianStatus.OFFLINE : profile.getStatus();
-        int score = score(matchedSkills, totalRequiredSkills, status, distanceKm);
+        TechnicianScore.Breakdown score = TechnicianScore.of(
+                matchedSkills, totalRequiredSkills, status, distanceKm,
+                offersSettled, offersAccepted, completedJobCount);
+        Double acceptRate = offersSettled < TechnicianScore.MIN_ANSWERED_OFFERS
+                ? null
+                : Math.round(offersAccepted * 1000.0 / offersSettled) / 10.0;
 
         return new TechnicianCandidateResponse(
                 technician.getId(),
                 technician.getName(),
-                score,
+                score.total(),
+                new TechnicianCandidateResponse.ScoreBreakdown(
+                        score.skills(), score.availability(), score.trackRecord(), score.distance()),
                 distanceKm,
                 profile == null || profile.getLastLatitude() == null ? null : profile.getLastLatitude().doubleValue(),
                 profile == null || profile.getLastLongitude() == null ? null : profile.getLastLongitude().doubleValue(),
                 matchedSkills,
                 totalRequiredSkills,
                 completedJobCount,
+                acceptRate,
                 status.name());
-    }
-
-    /**
-     * Skill match (up to 60 points) + availability (30) + proximity (up to 10, decaying past
-     * 50km) — weighted so a fully-qualified available technician always outranks a partial
-     * match, matching how a controller actually chooses who to broadcast to. A technician
-     * with no reported location isn't penalised for it (proximity defaults to a mid score
-     * rather than zero) since location reporting is best-effort on the technician's app.
-     */
-    private int score(int matchedSkills, int totalRequiredSkills, TechnicianStatus status, Double distanceKm) {
-        double skillRatio = totalRequiredSkills == 0 ? 1.0 : (double) matchedSkills / totalRequiredSkills;
-        double skillPoints = skillRatio * 60;
-        double availabilityPoints = status == TechnicianStatus.AVAILABLE ? 30 : 0;
-        double proximityPoints = distanceKm == null ? 5 : Math.max(0, 10 - (distanceKm / 10));
-        return (int) Math.round(Math.min(100, skillPoints + availabilityPoints + proximityPoints));
     }
 
     /** Straight-line km to one decimal, or null when either end has no position. */

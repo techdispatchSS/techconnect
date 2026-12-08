@@ -26,12 +26,15 @@ public interface DispatchRepository extends JpaRepository<Dispatch, UUID> {
      * True while the incident has a dispatch that has been taken, or one still inside its
      * response window. A PENDING row whose window has passed does not count even if the expiry
      * sweep has not reached it yet — it can no longer be accepted, so it must not block a
-     * re-dispatch.
+     * re-dispatch. A taken dispatch whose visit asked for a return visit (#90) is done with too:
+     * the follow-up is a new dispatch.
      */
     @Query("""
             select count(d) > 0 from Dispatch d
             where d.incidentId = :incidentId
-              and (d.status = :accepted or (d.status = :pending and d.expiresAt > :now))
+              and ((d.status = :accepted and not exists (
+                        select 1 from Job j where j.dispatchId = d.id and j.returnVisitReason is not null))
+                   or (d.status = :pending and d.expiresAt > :now))
             """)
     boolean hasLiveDispatch(
             @Param("incidentId") UUID incidentId,

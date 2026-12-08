@@ -70,6 +70,7 @@ function myJob(status: JobStatus, nextSteps: JobStatus[]): MyJob {
       distanceSource: null,
       routeDriveMinutes: null,
     },
+    returnVisit: null,
   };
   return {
     detail,
@@ -297,7 +298,7 @@ describe('TechnicianJob', () => {
         resolutionNotes: 'Replaced the PoE switch.',
         rootCause: 'Failed switch.',
         labourHours: 2.5,
-        parts: [{ name: 'PoE switch', quantity: 1, serialNumber: 'SN-1' }],
+        parts: [{ name: 'PoE switch', quantity: 1, serialNumber: 'SN-1', partNumber: 'PN-9' }],
       },
     });
     fixture.detectChanges();
@@ -307,7 +308,23 @@ describe('TechnicianJob', () => {
     expect(text).toContain('The controller will review it');
     expect(text).toContain('Replaced the PoE switch.');
     expect(text).toContain('1 × PoE switch');
+    expect(text).toContain('Part no. PN-9');
     expect(text).toContain('Serial SN-1');
+    expect(text).not.toContain('Return visit needed');
+
+    fixture.componentInstance.job.set({
+      ...submitted,
+      detail: {
+        ...submitted.detail,
+        resolutionNotes: 'Found the burnt-out motor.',
+        returnVisit: { reason: 'PARTS', notes: 'Motor ordered.' },
+      },
+    });
+    fixture.detectChanges();
+    const later = el(fixture).textContent ?? '';
+    expect(later).toContain('Return visit needed');
+    expect(later).toContain('Waiting for parts: Motor ordered.');
+    expect(later).toContain('and arrange the return visit');
   });
 
   it('asks once more before marking the work complete', async () => {

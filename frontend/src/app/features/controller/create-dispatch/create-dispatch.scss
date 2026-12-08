@@ -532,3 +532,12 @@
     min-height: 44px;
   }
 }
+
+// A return visit (#90): why this incident is being sent out again.
+.cd-return {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid rgba(240, 130, 33, 0.55);
+  background: rgba(240, 130, 33, 0.1);
+  color: var(--controller-color-accent-text-soft);
+}

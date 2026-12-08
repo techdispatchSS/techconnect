@@ -40,6 +40,8 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
 
     long countByStatusIn(Collection<JobStatus> statuses);
 
+    long countByTechnicianIdAndStatus(UUID technicianId, JobStatus status);
+
     boolean existsByTechnicianIdAndStatusIn(UUID technicianId, Collection<JobStatus> statuses);
 
     /** Row-locked, so a status change and the controller closing the job cannot interleave. */

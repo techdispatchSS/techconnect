@@ -7,6 +7,7 @@ import java.util.UUID;
 import silver.solutions.techconnect.entity.DistanceSource;
 import silver.solutions.techconnect.entity.JobStatus;
 import silver.solutions.techconnect.entity.PhotoPhase;
+import silver.solutions.techconnect.entity.ReturnVisitReason;
 
 /**
  * Everything the controller needs to follow a job and, once the technician has submitted it,
@@ -38,7 +39,9 @@ public record JobDetailResponse(
         List<Photo> photos,
         /** Null until the report is submitted (and for a demo report, which has none). */
         SignOff signOff,
-        Travel travel) {
+        Travel travel,
+        /** Set when the technician said the work needs another visit (#90). */
+        ReturnVisit returnVisit) {
 
     /**
      * {@code takenAfterWork} is true for a "before" photo that arrived once the work was already
@@ -74,10 +77,14 @@ public record JobDetailResponse(
         return new JobDetailResponse(job, null, null, siteLatitude, siteLongitude, issueType,
                 description, jobType, notesForTechnician, resolutionNotes, rootCause, recommendations,
                 labourHours, parts, closingNotes, closedByName, history, canClose, photos, signOff,
-                travel);
+                travel, returnVisit);
     }
 
-    public record Part(String name, int quantity, String serialNumber) {
+    public record Part(String name, int quantity, String serialNumber, String partNumber) {
+    }
+
+    /** Why the technician has to go back, and what they said the next visit needs. */
+    public record ReturnVisit(ReturnVisitReason reason, String notes) {
     }
 
     public record HistoryEntry(

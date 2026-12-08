@@ -10,6 +10,7 @@ import {
   JobReport,
   MyAvailability,
   MyJob,
+  MyWeek,
   PushConfig,
   TicketFile,
 } from './technician.models';
@@ -66,6 +67,12 @@ export class TechnicianApiService {
   }
 
   /** Finished jobs (submitted or closed), newest first, a page at a time. */
+  /** "My week" (#91), with weeks drawn in the phone's own time zone. */
+  myWeek(): Observable<MyWeek> {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return this.http.get<MyWeek>('/v1/technician/week', { params: zone ? { zone } : {} });
+  }
+
   pastJobs(page: number, size = 20): Observable<PageResponse<JobSummary>> {
     return this.http.get<PageResponse<JobSummary>>('/v1/technician/jobs/past', {
       params: { page, size },

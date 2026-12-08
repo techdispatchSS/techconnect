@@ -136,6 +136,14 @@ public class Job {
     @Column(name = "on_site_minutes")
     private Integer onSiteMinutes;
 
+    /** Set when the visit could not finish the work and someone has to go back (#90). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "return_visit_reason")
+    private ReturnVisitReason returnVisitReason;
+
+    @Column(name = "return_visit_notes")
+    private String returnVisitNotes;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 

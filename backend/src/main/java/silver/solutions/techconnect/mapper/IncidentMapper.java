@@ -51,7 +51,12 @@ public class IncidentMapper {
                 incident.getCreatedAt(),
                 latestDispatch == null ? List.of() : splitCsv(latestDispatch.getRequiredSkills()),
                 latestDispatch != null,
-                latestDispatch == null ? null : summarise(latestDispatch, responses, technicianNamesById));
+                latestDispatch == null ? null : summarise(latestDispatch, responses, technicianNamesById),
+                incident.getReturnVisitJobId() == null
+                        ? null
+                        : new IncidentResponse.ReturnVisit(incident.getReturnVisitJobId(),
+                                incident.getReturnVisitReason(), incident.getReturnVisitNotes(),
+                                incident.getReturnVisitRequestedAt()));
     }
 
     /** "Sent to 3 technicians, 1 has declined, 2 are still to answer." */

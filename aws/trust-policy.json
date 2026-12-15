@@ -7,7 +7,7 @@
     "Condition": {
       "StringEquals": {
         "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-        "token.actions.githubusercontent.com:sub": "repo:techdispatchSS/techconnect:ref:refs/heads/main"
+        "token.actions.githubusercontent.com:sub": "repo:techdispatchSS@318347756/techconnect@1338688699:ref:refs/heads/main"
       }
     }
   }]

@@ -8,6 +8,7 @@ import { AccountService } from '../../../core/auth/account.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TechnicianAlertsService } from '../alerts/technician-alerts.service';
 import { JobAlertsService } from '../job-alerts/job-alerts.service';
+import { JobSyncService } from '../offline/job-sync.service';
 import { TechnicianShell } from './technician-shell';
 
 describe('TechnicianShell', () => {
@@ -73,6 +74,25 @@ describe('TechnicianShell', () => {
     expect(links[1].textContent).toContain('Past jobs');
     expect(links[0].classList).toContain('controller-shell-nav-item--active');
     expect(links[1].classList).not.toContain('controller-shell-nav-item--active');
+  });
+
+  it('says when there is no signal, and when everything saved has been sent', () => {
+    const fixture = setup();
+    const sync = TestBed.inject(JobSyncService);
+    const bar = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('.ts-offline')?.textContent?.trim();
+    sync.online.set(true);
+    fixture.detectChanges();
+    expect(bar()).toBeUndefined();
+
+    sync.online.set(false);
+    fixture.detectChanges();
+    expect(bar()).toContain('No signal.');
+
+    sync.online.set(true);
+    sync.allSent.set(true);
+    fixture.detectChanges();
+    expect(bar()).toBe('All changes sent.');
   });
 
   it('shows how many alerts are unread', () => {

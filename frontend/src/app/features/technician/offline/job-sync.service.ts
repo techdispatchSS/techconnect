@@ -3,7 +3,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { Observable, Subject, firstValueFrom } from 'rxjs';
 
 import { JobStatus, JobSummary, PhotoPhase } from '../../controller/controller.models';
-import { TechnicianApiService, isUnreachable } from '../technician-api.service';
+import { TechnicianApiService, isServerAway, isUnreachable } from '../technician-api.service';
 import { Coordinates, JobReport, MyJob } from '../technician.models';
 import { OfflineCache } from './offline-cache';
 import { OUTBOX_STORE, OutboxItem } from './outbox-store';
@@ -17,7 +17,7 @@ export interface SyncResult {
 
 /**
  * Keeps a technician working without signal (#88). Steps, photos and the report go straight to
- * the server when they can. When the phone can't reach it, or earlier actions on the same job are
+ * the server when they can. When the phone can't reach it, the server is down, or earlier actions on the same job are
  * still waiting, they are saved on the phone and sent in order once it can, each with a key so a
  * retry is never done twice. The app shows the job as it will be once they arrive.
  *
@@ -32,16 +32,23 @@ export class JobSyncService {
 
   /** How often to try again while something is waiting. */
   static readonly RETRY_MS = 30_000;
+  /** How long the app says everything was sent. */
+  static readonly ALL_SENT_MS = 6_000;
 
   private readonly items = signal<readonly OutboxItem[]>([]);
   private readonly urls = new Map<string, string>();
   private flushing: Promise<void> | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private allSentTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Everything saved on the phone and not sent yet, oldest first. */
   readonly pending = this.items.asReadonly();
   readonly pendingCount = computed(() => this.items().length);
   readonly online = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
+  /** There is signal, but the server is down for now. */
+  readonly serverAway = signal(false);
+  /** True for a moment once the last saved action has reached the server. */
+  readonly allSent = signal(false);
   /** Per job: why a saved action was turned down when it was finally sent. */
   readonly problems = signal<Readonly<Record<string, string>>>({});
   /** A job whose saved actions have all reached the server: screens showing it should reload. */
@@ -66,6 +73,7 @@ export class JobSyncService {
         window.removeEventListener('online', online);
         window.removeEventListener('offline', offline);
         this.stopTimer();
+        this.hideAllSent();
       });
     }
     void this.ready.then(() => this.flush());
@@ -132,13 +140,15 @@ export class JobSyncService {
     this.urls.forEach((url) => URL.revokeObjectURL?.(url));
     this.urls.clear();
     this.stopTimer();
+    this.hideAllSent();
+    this.serverAway.set(false);
     this.cache.clear();
     await this.store.clear().catch(() => undefined);
   }
 
   /**
    * Straight to the server when nothing for this job is waiting; saved for later when the phone
-   * can't reach it. Any other failure is the caller's to show, as before.
+   * can't reach it or the server is down. Any other failure is the caller's to show, as before.
    */
   private async act(
     item: OutboxItem,
@@ -148,12 +158,13 @@ export class JobSyncService {
     if (this.pendingFor(item.jobId) === 0) {
       try {
         const job = await firstValueFrom(send(item));
+        this.reached();
         return { job, saved: false };
       } catch (error: unknown) {
-        if (!isUnreachable(error)) {
+        if (!isUnreachable(error) && !isServerAway(error)) {
           throw error;
         }
-        this.online.set(false);
+        this.missed(error);
       }
     }
     const known = this.api.lastSeen(item.jobId);
@@ -167,6 +178,7 @@ export class JobSyncService {
   }
 
   private async save(item: OutboxItem): Promise<void> {
+    this.hideAllSent();
     this.items.update((items) => [...items, item]);
     await this.store.add(item).catch(() => undefined);
     this.syncTimer();
@@ -174,25 +186,56 @@ export class JobSyncService {
 
   private async sendAll(): Promise<void> {
     await this.ready;
+    let delivered = false;
     while (this.items().length > 0) {
       const item = this.items()[0];
       try {
         await firstValueFrom(this.sendSaved(item));
         await this.forget(item);
-        this.online.set(true);
+        delivered = true;
+        this.reached();
         if (this.pendingFor(item.jobId) === 0) {
           this.sent.next(item.jobId);
         }
       } catch (error: unknown) {
         if (isUnreachable(error) || (error instanceof HttpErrorResponse && error.status >= 500)) {
-          if (isUnreachable(error)) {
-            this.online.set(false);
-          }
+          this.missed(error);
           return; // Try again later, in the same order.
         }
         await this.dropJob(item, error);
       }
     }
+    // Not when something was turned down: that job's message is the one to read.
+    if (delivered && Object.keys(this.problems()).length === 0) {
+      this.showAllSent();
+    }
+  }
+
+  private reached(): void {
+    this.online.set(true);
+    this.serverAway.set(false);
+  }
+
+  private missed(error: unknown): void {
+    if (isUnreachable(error)) {
+      this.online.set(false);
+    } else {
+      this.serverAway.set(true);
+    }
+  }
+
+  private showAllSent(): void {
+    this.hideAllSent();
+    this.allSent.set(true);
+    this.allSentTimer = setTimeout(() => this.hideAllSent(), JobSyncService.ALL_SENT_MS);
+  }
+
+  private hideAllSent(): void {
+    if (this.allSentTimer) {
+      clearTimeout(this.allSentTimer);
+      this.allSentTimer = null;
+    }
+    this.allSent.set(false);
   }
 
   private sendSaved(item: OutboxItem): Observable<MyJob> {

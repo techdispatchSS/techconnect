@@ -28,6 +28,14 @@ export function isUnreachable(error: unknown): boolean {
 }
 
 /**
+ * The phone has signal but the server is down for now: a restart or a deploy, answered for it by
+ * the proxy or load balancer in front.
+ */
+export function isServerAway(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && [502, 503, 504].includes(error.status);
+}
+
+/**
  * Client for the TECHNICIAN-only `/api/v1/technician` endpoints. Every call is about the
  * signed-in technician; the server takes who that is from the token, never from the request.
  */
@@ -230,14 +238,14 @@ export class TechnicianApiService {
   }
 
   /**
-   * Keeps the last good answer, and gives it back when the phone can't reach the server, so the
-   * job list and an open job can still be read without signal.
+   * Keeps the last good answer, and gives it back when the phone can't reach the server or the
+   * server is down, so the job list and an open job can still be read.
    */
   private readThrough<T>(key: string, request: Observable<T>): Observable<T> {
     return request.pipe(
       tap((value) => this.cache.set(key, value)),
       catchError((error: unknown) => {
-        const cached = isUnreachable(error) ? this.cache.get<T>(key) : null;
+        const cached = isUnreachable(error) || isServerAway(error) ? this.cache.get<T>(key) : null;
         return cached !== null ? of(cached) : throwError(() => error);
       }),
     );

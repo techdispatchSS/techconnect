@@ -168,6 +168,57 @@ describe('JobSyncService', () => {
     expect(sync.pendingCount()).toBe(0);
   });
 
+  it.each([502, 503, 504])('saves the step when the server is down (%i)', async (status) => {
+    api.updateJobStatus.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+
+    const result = await sync.step('j1', 'ON_SITE', null, null);
+
+    expect(result.saved).toBe(true);
+    expect(sync.pendingFor('j1')).toBe(1);
+    expect(sync.serverAway()).toBe(true);
+    expect(sync.online()).toBe(true);
+  });
+
+  it("leaves the server's own errors for the screen to show", async () => {
+    api.updateJobStatus.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    await expect(sync.step('j1', 'ON_SITE', null, null)).rejects.toMatchObject({ status: 500 });
+    expect(sync.pendingCount()).toBe(0);
+  });
+
+  it('says for a moment that everything was sent', async () => {
+    api.updateJobStatus.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    await sync.step('j1', 'ON_SITE', null, null);
+    expect(sync.allSent()).toBe(false);
+    api.updateJobStatus.mockReturnValue(of(myJob('ON_SITE')));
+
+    vi.useFakeTimers();
+    try {
+      await sync.flush();
+      expect(sync.allSent()).toBe(true);
+      expect(sync.serverAway()).toBe(false);
+
+      vi.advanceTimersByTime(JobSyncService.ALL_SENT_MS);
+      expect(sync.allSent()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("doesn't say everything was sent when some of it was turned down", async () => {
+    api.updateJobStatus.mockReturnValue(noSignal());
+    await sync.step('j1', 'ON_SITE', null, null);
+    await sync.step('j1', 'WORK_STARTED', null, null);
+    api.updateJobStatus
+      .mockReturnValueOnce(of(myJob('ON_SITE')))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+    await sync.flush();
+
+    expect(sync.pendingCount()).toBe(0);
+    expect(sync.allSent()).toBe(false);
+  });
+
   it('forgets everything on sign-out', async () => {
     api.updateJobStatus.mockReturnValue(noSignal());
     await sync.step('j1', 'ON_SITE', null, null);

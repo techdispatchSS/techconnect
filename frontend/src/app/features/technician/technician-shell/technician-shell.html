@@ -270,10 +270,15 @@
     </header>
 
     <div class="controller-shell-content">
-      @if (!sync.online() || sync.pendingCount() > 0) {
+      @if (!sync.online() || sync.pendingCount() > 0 || sync.allSent()) {
         <p class="ts-offline" role="status">
           @if (!sync.online()) {
             No signal. You can keep working; changes are saved on this phone.
+          } @else if (sync.pendingCount() === 0) {
+            All changes sent.
+          } @else if (sync.serverAway()) {
+            TechConnect can't be reached right now. You can keep working; changes are saved on this
+            phone.
           } @else {
             Sending changes saved on this phone…
           }

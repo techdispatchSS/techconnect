@@ -90,7 +90,7 @@ export class SetPassword {
         this.submitting.set(false);
         this.errorMessage.set(
           error instanceof HttpErrorResponse && error.status === 400
-            ? 'This link is invalid or has expired. Links are single-use and last 72 hours. Request a new one below.'
+            ? 'This link is invalid or has expired. Links are single-use and do not last forever. Request a new one below.'
             : 'Could not set your password right now. Please try again.',
         );
       },

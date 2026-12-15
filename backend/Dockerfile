@@ -7,6 +7,8 @@ COPY src src
 RUN ./mvnw -B clean package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine AS runtime
+# Picks up Alpine's security fixes that came out after the image was built.
+RUN apk upgrade --no-cache
 WORKDIR /app
 # Runs as a non-root user rather than the image's default root — standard hardening for
 # anything reachable from the internet (ECS Express Mode puts this behind a public HTTPS

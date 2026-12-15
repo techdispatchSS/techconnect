@@ -153,7 +153,7 @@ public class SmtpNotificationService implements NotificationService {
                 EmailContent.simple(hi(user.getName()),
                                 List.of("A password reset was requested for your TechConnect account."))
                         .withButtons(Button.primary("Choose a new password", resetUrl))
-                        .withNote("The link is single-use and expires in 72 hours. If you did not "
+                        .withNote("The link is single-use and expires in 1 hour. If you did not "
                                 + "request this, you can ignore this email. Your password is "
                                 + "unchanged."));
     }

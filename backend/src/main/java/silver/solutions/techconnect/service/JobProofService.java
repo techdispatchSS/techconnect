@@ -115,12 +115,15 @@ public class JobProofService {
         }
     }
 
-    /** Takes a photo back off the card, until the report is submitted. */
+    /** Takes a photo back off the card, until the report is submitted or the job is taken off them. */
     @Transactional
     public void removePhoto(UUID jobId, UUID technicianId, UUID photoId) {
         Job job = lockHeld(jobId, technicianId);
         if (job.getStatus() == JobStatus.SUBMITTED || job.getStatus() == JobStatus.CLOSED) {
             throw ApiException.conflict("The job card has been submitted; its photos can no longer change.");
+        }
+        if (job.getStatus() == JobStatus.CANCELLED) {
+            throw ApiException.conflict("This job was taken off you; its photos can no longer change.");
         }
         JobPhoto photo = photos.findById(photoId)
                 .filter(p -> p.getJobId().equals(jobId))

@@ -168,7 +168,7 @@ abstract class AbstractDispatchIntegrationTest extends AbstractPostgresIntegrati
         photo(token, jobId, "AFTER").andExpect(status().isOk());
     }
 
-    private void step(String token, UUID jobId, String status) throws Exception {
+    void step(String token, UUID jobId, String status) throws Exception {
         mvc.perform(put("/v1/technician/jobs/{id}/status", jobId)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)

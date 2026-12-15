@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.0.7</version>
+		<version>4.0.10</version>
 		<relativePath/>
 		<!-- lookup parent from repository -->
 	</parent>
@@ -21,14 +21,15 @@
 	</scm>
 	<properties>
 		<java.version>21</java.version>
-		<!-- CVE-2026-54291: SCRAM-SHA-256-PLUS downgrade allows a MITM to bypass channel-binding
-		     protection. spring-boot-starter-parent 4.0.7's own dependency management still
-		     pins 42.7.11; this property override is Spring Boot's documented way to bump a
-		     managed dependency ahead of the parent BOM catching up. -->
-		<postgresql.version>42.7.12</postgresql.version>
+		<!-- Ahead of the Spring Boot BOM, to stay clear of driver CVEs (CVE-2026-54291 was the
+		     first). Drop this once the parent manages a newer one. -->
+		<postgresql.version>42.7.15</postgresql.version>
+		<!-- Same reason: CVE-2026-54399, CVE-2026-54428 and CVE-2026-64607. -->
+		<httpclient5.version>5.6.6</httpclient5.version>
+		<httpcore5.version>5.4.4</httpcore5.version>
 		<!-- Spring Boot's own BOM doesn't manage the AWS SDK v2 (that's Spring Cloud AWS'
 		     job, which this project doesn't otherwise depend on) — pinned here instead. -->
-		<aws-sdk.version>2.46.7</aws-sdk.version>
+		<aws-sdk.version>2.49.6</aws-sdk.version>
 	</properties>
 
 	<dependencyManagement>
@@ -90,7 +91,7 @@
 		<dependency>
 			<groupId>com.google.auth</groupId>
 			<artifactId>google-auth-library-oauth2-http</artifactId>
-			<version>1.55.0</version>
+			<version>1.60.0</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

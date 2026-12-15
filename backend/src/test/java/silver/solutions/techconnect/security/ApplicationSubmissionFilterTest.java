@@ -75,6 +75,11 @@ class ApplicationSubmissionFilterTest {
     }
 
     @Test
+    void anEncodedSpellingOfTheAddressIsLimitedToo() throws Exception {
+        assertThat(run(filter(5, 0), post("/v1/%61pplications", -1)).getStatus()).isEqualTo(411);
+    }
+
+    @Test
     void aForgedForwardedForHeaderCannotDodgeTheThrottle() throws Exception {
         var filter = filter(1, 1);
 

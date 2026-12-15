@@ -1,6 +1,7 @@
 package silver.solutions.techconnect.controller;
 
 import jakarta.validation.Valid;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -52,7 +53,7 @@ public class AdminApplicationController {
             @RequestParam(defaultValue = "20") int size) {
 
         var pageable = PageRequest.of(
-                Math.max(page, 0),
+                Math.clamp(page, 0, PageResponse.MAX_PAGE),
                 Math.clamp(size, 1, MAX_PAGE_SIZE),
                 Sort.by(Sort.Direction.DESC, "createdAt"));
 
@@ -94,7 +95,7 @@ public class AdminApplicationController {
                 .contentType(MediaType.parseMediaType(content.contentType()))
                 .contentLength(content.bytes().length)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename(content.filename()).build().toString())
+                        ContentDisposition.attachment().filename(content.filename(), StandardCharsets.UTF_8).build().toString())
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Content-Security-Policy", "default-src 'none'; sandbox")
                 .cacheControl(CacheControl.noStore())

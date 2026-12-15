@@ -78,7 +78,9 @@ export class ChangePasswordDialog {
         this.errorMessage.set(
           error instanceof HttpErrorResponse && error.status === 401
             ? 'Your current password is incorrect.'
-            : 'Could not change your password right now. Please try again.',
+            : error instanceof HttpErrorResponse && error.status === 429
+              ? 'Too many attempts. Please try again in a few minutes.'
+              : 'Could not change your password right now. Please try again.',
         );
       },
     });

@@ -5,7 +5,6 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import silver.solutions.techconnect.config.TechConnectProperties;
 import silver.solutions.techconnect.entity.User;
@@ -14,15 +13,13 @@ import silver.solutions.techconnect.repository.UserRepository;
 /**
  * Tracks consecutive failed logins and locks an account once they cross the threshold (§9.2).
  *
- * <p>This lives in its own bean purely so the counter can be written in a
- * {@link Propagation#REQUIRES_NEW} transaction. A failed login ends by throwing, which rolls
- * the caller's transaction back — so an increment written inside that transaction would be
- * discarded by the very exception that signals the failure, and the account would never lock
- * no matter how many attempts were made. Committing separately is what makes the count stick.
+ * <p>Both methods lock the user's row while they read and write it. Without that, wrong passwords
+ * sent at the same moment all read the same count and write back the same next one, so any number
+ * of them could be tried without the account ever locking.
  *
- * <p>It must be a separate bean rather than a method on {@code AuthService}: Spring's
- * transactional proxying does not apply to self-invocation, so an internal call would silently
- * inherit the caller's transaction and reintroduce the same bug.
+ * <p>Each is its own short transaction. Call them with none open: a failed login ends by
+ * throwing, which would otherwise undo the count, and a second connection per sign-in is what
+ * used to exhaust the pool.
  */
 @Service
 public class LoginAttemptService {
@@ -37,9 +34,9 @@ public class LoginAttemptService {
         this.properties = properties;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void recordFailure(UUID userId, String email, String sourceIp) {
-        users.findById(userId).ifPresent(user -> {
+        users.lockById(userId).ifPresent(user -> {
             int attempts = user.getFailedLoginAttempts() + 1;
             int max = properties.login().maxFailedAttempts();
             user.setFailedLoginAttempts(attempts);
@@ -56,7 +53,20 @@ public class LoginAttemptService {
         });
     }
 
-    /** Clears the counter after a successful authentication. */
+    /**
+     * Clears the counter once the right password was given, unless the account has been locked or
+     * deactivated, and returns the account as it stands now for the caller to judge.
+     */
+    @Transactional
+    public User recordSuccess(UUID userId) {
+        User user = users.lockById(userId).orElseThrow();
+        if (!user.isLocked() && user.isActive()) {
+            clear(user);
+        }
+        return user;
+    }
+
+    /** Resets the counter on an account being saved by the caller. */
     public void clear(User user) {
         user.setFailedLoginAttempts(0);
         user.setLockedUntil(null);

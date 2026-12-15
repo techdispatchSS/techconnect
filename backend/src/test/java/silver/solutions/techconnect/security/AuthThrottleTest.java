@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -41,6 +42,24 @@ class AuthThrottleTest {
         assertThat(post("/v1/auth/login", "2.2.2.2")).isEqualTo(200);
         // Not a sign-in: someone already signed in carries on working.
         assertThat(post("/v1/auth/change-password", "1.1.1.1")).isEqualTo(200);
+    }
+
+    @Test
+    void anEncodedSpellingOfTheAddressCountsTheSame() throws Exception {
+        assertThat(post("/v1/auth/%6Cogin", "3.3.3.3")).isEqualTo(200);
+        assertThat(post("/v1/%61uth/login", "3.3.3.3")).isEqualTo(200);
+        assertThat(post("/v1/auth/login", "3.3.3.3")).isEqualTo(200);
+        assertThat(post("/v1/auth/%6Cogin", "3.3.3.3")).isEqualTo(429);
+    }
+
+    @Test
+    void limitsGuessesAtASignedInUsersCurrentPassword() {
+        UUID user = UUID.randomUUID();
+        for (int i = 0; i < 10; i++) {
+            assertThat(throttle.mayTryCurrentPassword(user)).isTrue();
+        }
+        assertThat(throttle.mayTryCurrentPassword(user)).isFalse();
+        assertThat(throttle.mayTryCurrentPassword(UUID.randomUUID())).isTrue();
     }
 
     @Test

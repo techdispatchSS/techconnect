@@ -6,11 +6,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Set;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import silver.solutions.techconnect.config.TechConnectProperties;
@@ -24,11 +28,15 @@ public class AuthThrottleFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(AuthThrottleFilter.class);
 
-    private static final Set<String> PATHS = Set.of(
-            "/v1/auth/login",
-            "/v1/auth/activate",
-            "/v1/auth/forgot-password",
-            "/v1/auth/reset-password");
+    /** Matched as the security rules match, so "%6Cogin" counts as "login" here too. */
+    private static final RequestMatcher LIMITED = new OrRequestMatcher(Stream.of(
+                    "/v1/auth/login",
+                    "/v1/auth/activate",
+                    "/v1/auth/forgot-password",
+                    "/v1/auth/reset-password")
+            .<RequestMatcher>map(path -> PathPatternRequestMatcher.withDefaults()
+                    .matcher(HttpMethod.POST, path))
+            .toList());
 
     private final AuthThrottle throttle;
     private final TechConnectProperties properties;
@@ -40,8 +48,7 @@ public class AuthThrottleFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
-        return !"POST".equals(request.getMethod()) || !PATHS.contains(path);
+        return !LIMITED.matches(request);
     }
 
     @Override

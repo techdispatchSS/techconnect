@@ -8,8 +8,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import silver.solutions.techconnect.config.TechConnectProperties;
@@ -29,7 +32,9 @@ public class ApplicationSubmissionFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(ApplicationSubmissionFilter.class);
 
-    private static final String SUBMIT_PATH = "/v1/applications";
+    /** Matched as the security rules match, so an encoded spelling is limited too. */
+    private static final RequestMatcher SUBMISSION =
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/v1/applications");
 
     private final SubmissionThrottle throttle;
     private final TechConnectProperties properties;
@@ -42,8 +47,7 @@ public class ApplicationSubmissionFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
-        return !"POST".equals(request.getMethod()) || !SUBMIT_PATH.equals(path);
+        return !SUBMISSION.matches(request);
     }
 
     @Override

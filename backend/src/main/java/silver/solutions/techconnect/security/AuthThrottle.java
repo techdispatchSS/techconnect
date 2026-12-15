@@ -3,6 +3,7 @@ package silver.solutions.techconnect.security;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -19,8 +20,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class AuthThrottle {
 
+    private static final int CURRENT_PASSWORD_TRIES = 10;
+
     private final SubmissionThrottle perAddress;
     private final SubmissionThrottle resetEmails;
+    private final SubmissionThrottle currentPasswords;
 
     @Autowired
     public AuthThrottle(
@@ -34,6 +38,13 @@ public class AuthThrottle {
         this.perAddress = new SubmissionThrottle(requestsPerIp, Integer.MAX_VALUE, window, clock);
         this.resetEmails =
                 new SubmissionThrottle(resetEmailsPerHour, Integer.MAX_VALUE, Duration.ofHours(1), clock);
+        this.currentPasswords =
+                new SubmissionThrottle(CURRENT_PASSWORD_TRIES, Integer.MAX_VALUE, window, clock);
+    }
+
+    /** Whether this signed-in user may have another go at their current password. */
+    public boolean mayTryCurrentPassword(UUID userId) {
+        return currentPasswords.acquire(userId.toString()) == 0;
     }
 
     /** 0 when this address may go ahead, otherwise the seconds until it may. */

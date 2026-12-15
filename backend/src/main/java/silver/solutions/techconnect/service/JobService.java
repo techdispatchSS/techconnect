@@ -489,7 +489,7 @@ public class JobService {
     @Transactional(readOnly = true)
     public PageResponse<JobSummaryResponse> list(Stage stage, String query, int page, int size) {
         // The order is in the query (it sorts on the incident's SLA, which the job does not have).
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100));
+        Pageable pageable = PageRequest.of(Math.clamp(page, 0, PageResponse.MAX_PAGE), Math.clamp(size, 1, 100));
 
         Page<Job> found = jobs.search(stage.statuses(), likePattern(query), pageable);
         Lookups lookups = lookups(found.getContent());
@@ -608,7 +608,7 @@ public class JobService {
         Set<JobStatus> finished = EnumSet.copyOf(Stage.REVIEW.statuses());
         finished.addAll(Stage.CLOSED.statuses());
         Page<Job> found = jobs.findByTechnicianIdAndStatusInOrderByCreatedAtDesc(
-                technicianId, finished, PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 50)));
+                technicianId, finished, PageRequest.of(Math.clamp(page, 0, PageResponse.MAX_PAGE), Math.clamp(size, 1, 50)));
         Lookups lookups = lookups(found.getContent());
         return PageResponse.of(found, job -> summary(job, lookups));
     }

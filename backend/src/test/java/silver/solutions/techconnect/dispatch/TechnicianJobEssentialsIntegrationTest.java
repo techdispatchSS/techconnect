@@ -116,6 +116,16 @@ class TechnicianJobEssentialsIntegrationTest extends AbstractDispatchIntegration
                 .andExpect(jsonPath("$.site.hasTicketFiles").value(false))
                 .andExpect(jsonPath("$.site.previousVisits", empty()));
 
+        // Once the job is taken off them, how to get in is no longer theirs to see.
+        mvc.perform(post("/v1/controller/jobs/{id}/withdraw", jobId)
+                        .header("Authorization", "Bearer " + controller)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Off sick\",\"reassign\":false}"))
+                .andExpect(status().isOk());
+        job(tokenFor(technician), jobId)
+                .andExpect(jsonPath("$.site.accessNotes").doesNotExist())
+                .andExpect(jsonPath("$.site.infrastructureType").value("Hikvision NVR"));
+
         // A blank note clears it.
         mvc.perform(put("/v1/controller/incidents/{id}/site-notes", incident.getId())
                         .header("Authorization", "Bearer " + controller)

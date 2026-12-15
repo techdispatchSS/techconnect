@@ -86,11 +86,10 @@ public class ActivationTokenService {
         UserActivationToken entity = tokens.findByTokenHash(hash(token))
                 .filter(t -> t.getPurpose() == purpose)
                 .filter(UserActivationToken::isUsable)
+                .filter(t -> tokens.consume(t.getId(), Instant.now()) == 1)
                 .orElseThrow(() -> ApiException.badRequest(
                         "This link is invalid or has expired. Request a new one."));
 
-        entity.setConsumedAt(Instant.now());
-        tokens.save(entity);
         return entity.getUserId();
     }
 

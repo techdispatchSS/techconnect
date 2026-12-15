@@ -1,10 +1,14 @@
 package silver.solutions.techconnect.repository;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import silver.solutions.techconnect.entity.User;
 import silver.solutions.techconnect.entity.UserRole;
 import silver.solutions.techconnect.entity.UserStatus;
@@ -20,6 +24,11 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
 
     /** Email is the login identity and is matched case-insensitively, matching the unique index. */
     Optional<User> findByEmailIgnoreCase(String email);
+
+    /** Holds the row until the transaction ends, so counts made at the same moment add up. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.id = :id")
+    Optional<User> lockById(@Param("id") UUID id);
 
     boolean existsByEmailIgnoreCase(String email);
 

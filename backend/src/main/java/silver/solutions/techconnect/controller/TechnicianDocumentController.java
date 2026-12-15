@@ -1,5 +1,6 @@
 package silver.solutions.techconnect.controller;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -70,7 +71,7 @@ public class TechnicianDocumentController {
                 .contentType(MediaType.parseMediaType(content.contentType()))
                 .contentLength(content.bytes().length)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename(content.filename()).build().toString())
+                        ContentDisposition.attachment().filename(content.filename(), StandardCharsets.UTF_8).build().toString())
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Content-Security-Policy", "default-src 'none'; sandbox")
                 .cacheControl(CacheControl.noStore())

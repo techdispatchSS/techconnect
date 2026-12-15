@@ -1,5 +1,6 @@
 package silver.solutions.techconnect.repository;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,6 +13,14 @@ import silver.solutions.techconnect.entity.UserActivationToken;
 public interface UserActivationTokenRepository extends JpaRepository<UserActivationToken, UUID> {
 
     Optional<UserActivationToken> findByTokenHash(String tokenHash);
+
+    /**
+     * Burns a token, if nobody else has: 1 for the one request that gets it, 0 for the rest. Done
+     * in one statement so a link sent twice at the same moment still only works once.
+     */
+    @Modifying
+    @Query("UPDATE UserActivationToken t SET t.consumedAt = :now WHERE t.id = :id AND t.consumedAt IS NULL")
+    int consume(@Param("id") UUID id, @Param("now") Instant now);
 
     /**
      * Invalidates any outstanding token of the same purpose for a user. Called before

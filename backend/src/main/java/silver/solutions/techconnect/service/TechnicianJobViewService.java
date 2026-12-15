@@ -39,7 +39,7 @@ import silver.solutions.techconnect.util.Strings;
 /**
  * A job as the technician holding it sees it: the shared job record, plus who to call (#86) and
  * what is known about the site (#87). Contact details are only given while the job is theirs to
- * work; once it is submitted or closed they drop away.
+ * work; once it is submitted or closed they drop away, and so does how to get into the site.
  */
 @Service
 public class TechnicianJobViewService {
@@ -89,7 +89,7 @@ public class TechnicianJobViewService {
                 finished ? detail.withoutContact() : detail,
                 JobService.nextSteps(job.getStatus()),
                 finished ? List.of() : contacts(incident, dispatch),
-                site(job, incident, dispatch, technicianId));
+                site(job, incident, dispatch, technicianId, finished));
     }
 
     /**
@@ -136,13 +136,15 @@ public class TechnicianJobViewService {
         }
     }
 
-    private Site site(Job job, Incident incident, Dispatch dispatch, UUID technicianId) {
+    /** How to get in (gate codes, keys) goes the same way as the contacts once the job is done. */
+    private Site site(
+            Job job, Incident incident, Dispatch dispatch, UUID technicianId, boolean finished) {
         return new Site(
-                incident.getAccessNotes(),
+                finished ? null : incident.getAccessNotes(),
                 incident.getInfrastructureType(),
                 incident.getInventoryNotes(),
                 incident.getAdditionalNotes(),
-                dispatch == null ? null : Strings.blankToNull(dispatch.getSiteContact()),
+                finished || dispatch == null ? null : Strings.blankToNull(dispatch.getSiteContact()),
                 ticketNumber(incident) != null && freshdesk.getIfAvailable() != null,
                 previousVisits(job, incident, technicianId));
     }

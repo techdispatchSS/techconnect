@@ -54,7 +54,7 @@ public class AdminUserController {
             @RequestParam(defaultValue = "20") int size) {
 
         var pageable = PageRequest.of(
-                Math.max(page, 0),
+                Math.clamp(page, 0, PageResponse.MAX_PAGE),
                 Math.clamp(size, 1, MAX_PAGE_SIZE),
                 Sort.by(Sort.Direction.DESC, "createdAt"));
 

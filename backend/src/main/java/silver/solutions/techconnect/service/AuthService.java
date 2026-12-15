@@ -94,8 +94,11 @@ public class AuthService {
      * technician gets a straight answer while an attacker learns nothing they did not already
      * know. This is a deliberate, narrow divergence from §8.1, which specifies the generic
      * message for all 401s.
+     *
+     * <p>Deliberately not one transaction. The password check is slow by design, and holding a
+     * database connection through it (while recording a failure took a second one) let a couple
+     * of dozen wrong passwords at once use up the pool and freeze the app for everyone.
      */
-    @Transactional
     public LoginResponse login(String email, String rawPassword, String sourceIp) {
         Optional<User> found = users.findByEmailIgnoreCase(email);
 
@@ -105,20 +108,25 @@ public class AuthService {
             throw unauthorized(INVALID_CREDENTIALS);
         }
 
-        User user = found.get();
+        User known = found.get();
 
         // PENDING_ACTIVATION has no hash, so there is no password to prove ownership with.
         // Staying generic here keeps invited-but-inactive accounts undiscoverable.
-        if (user.getPasswordHash() == null) {
+        if (known.getPasswordHash() == null) {
             passwordEncoder.matches(rawPassword, decoyHash);
-            log.warn("Login attempt on {} account {} from {}", user.getStatus(), email, sourceIp);
+            log.warn("Login attempt on {} account {} from {}", known.getStatus(), email, sourceIp);
             throw unauthorized(INVALID_CREDENTIALS);
         }
 
-        if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
-            // Committed in its own transaction — see LoginAttemptService — because the
-            // throw below rolls this one back.
-            loginAttempts.recordFailure(user.getId(), email, sourceIp);
+        if (!passwordEncoder.matches(rawPassword, known.getPasswordHash())) {
+            loginAttempts.recordFailure(known.getId(), email, sourceIp);
+            throw unauthorized(INVALID_CREDENTIALS);
+        }
+
+        // Read again, as the account may have been locked, deactivated or given a new password
+        // while this one was being checked.
+        User user = loginAttempts.recordSuccess(known.getId());
+        if (!known.getPasswordHash().equals(user.getPasswordHash())) {
             throw unauthorized(INVALID_CREDENTIALS);
         }
 
@@ -137,9 +145,6 @@ public class AuthService {
             log.warn("Login attempt on {} account {} from {}", user.getStatus(), email, sourceIp);
             throw unauthorized(INVALID_CREDENTIALS);
         }
-
-        clearLockState(user);
-        users.save(user);
 
         JwtService.IssuedToken token = jwtService.issue(user);
         return new LoginResponse(
@@ -278,6 +283,11 @@ public class AuthService {
 
     @Transactional
     public void changePassword(UUID userId, String currentPassword, String newPassword) {
+        // Otherwise a phone left signed in could be used to guess the password without limit.
+        if (!throttle.mayTryCurrentPassword(userId)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many attempts. Please try again in a few minutes.");
+        }
         User user = users.findById(userId)
                 .orElseThrow(() -> ApiException.notFound("User not found"));
 

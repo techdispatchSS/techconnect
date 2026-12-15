@@ -14,6 +14,7 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * The identity record for every human who logs in (PRD FR-01). This table is the system's
@@ -23,6 +24,9 @@ import lombok.Setter;
  * jobs, job_status_history and dispatch_responses tables hold foreign keys here and FR-09
  * forbids destroying audit history.
  */
+// Write only what changed: otherwise someone saving their profile at the moment a Manager
+// deactivates them would write their old status back.
+@DynamicUpdate
 @Entity
 @Table(name = "users")
 @Getter

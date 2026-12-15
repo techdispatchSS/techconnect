@@ -1,7 +1,10 @@
 package silver.solutions.techconnect.exception;
 
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -41,6 +44,16 @@ public class ApiExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleMalformedRequest(Exception e) {
         return ResponseEntity.badRequest()
                 .body(Map.of("error", "That request could not be read. Please try again."));
+    }
+
+    /** A NUL character, which Postgres can't store as text or JSON. Anything else is a real fault. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleUnstorableText(DataIntegrityViolationException e) {
+        if (e.getMostSpecificCause() instanceof SQLException sql
+                && Set.of("22021", "22P05").contains(sql.getSQLState())) {
+            return handleMalformedRequest(e);
+        }
+        throw e;
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)

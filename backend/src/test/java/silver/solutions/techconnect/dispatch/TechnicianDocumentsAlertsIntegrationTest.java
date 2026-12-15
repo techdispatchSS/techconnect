@@ -314,6 +314,26 @@ class TechnicianDocumentsAlertsIntegrationTest extends AbstractDispatchIntegrati
                 .andExpect(status().isOk());
     }
 
+    /** The photos are evidence of what was done before the job moved on. */
+    @Test
+    void aTechnicianCannotDeletePhotosOnceTheJobIsTakenOffThem() throws Exception {
+        String controller = controllerToken();
+        Incident incident = incident("EvidenceCo", IncidentStatus.NEW, IncidentPriority.HIGH);
+        User technician = technician("evidence", TechnicianStatus.AVAILABLE);
+        String token = tokenFor(technician);
+        UUID jobId = accept(technician, dispatch(controller, incident, "ASSIGN", technician));
+        step(token, jobId, "ON_SITE");
+        String body = photo(token, jobId, "BEFORE").andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String photoId = com.jayway.jsonpath.JsonPath.read(body, "$.detail.photos[0].id");
+        withdraw(controller, jobId, "{\"reason\":\"Other work\",\"reassign\":true}").andExpect(status().isOk());
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/v1/technician/jobs/{id}/photos/{photoId}", jobId, photoId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
+    }
+
     private ResultActions withdraw(String controller, UUID jobId, String body) throws Exception {
         return mvc.perform(post("/v1/controller/jobs/{id}/withdraw", jobId)
                 .header("Authorization", "Bearer " + controller)

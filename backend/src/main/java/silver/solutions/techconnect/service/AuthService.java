@@ -9,6 +9,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import silver.solutions.techconnect.dto.request.auth.UpdateProfileRequest;
 import silver.solutions.techconnect.dto.response.auth.LoginResponse;
 import silver.solutions.techconnect.dto.response.auth.ProfileResponse;
@@ -21,6 +23,7 @@ import silver.solutions.techconnect.exception.ApiException;
 import silver.solutions.techconnect.mapper.AddressMapper;
 import silver.solutions.techconnect.mapper.UserMapper;
 import silver.solutions.techconnect.repository.UserRepository;
+import silver.solutions.techconnect.security.AuthThrottle;
 import silver.solutions.techconnect.util.ChangeTracker;
 import silver.solutions.techconnect.util.Strings;
 
@@ -49,6 +52,9 @@ public class AuthService {
     private final AdminAuditService audit;
     private final UserMapper userMapper;
     private final AddressMapper addressMapper;
+    private final AuthThrottle throttle;
+    /** Checked when there is no real hash, so those sign-ins take as long as any other. */
+    private final String decoyHash;
 
     public AuthService(
             UserRepository users,
@@ -59,7 +65,8 @@ public class AuthService {
             LoginAttemptService loginAttempts,
             AdminAuditService audit,
             UserMapper userMapper,
-            AddressMapper addressMapper) {
+            AddressMapper addressMapper,
+            AuthThrottle throttle) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -69,6 +76,8 @@ public class AuthService {
         this.audit = audit;
         this.userMapper = userMapper;
         this.addressMapper = addressMapper;
+        this.throttle = throttle;
+        this.decoyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     /**
@@ -91,6 +100,7 @@ public class AuthService {
         Optional<User> found = users.findByEmailIgnoreCase(email);
 
         if (found.isEmpty()) {
+            passwordEncoder.matches(rawPassword, decoyHash);
             log.warn("Failed login for unknown email {} from {}", email, sourceIp);
             throw unauthorized(INVALID_CREDENTIALS);
         }
@@ -100,6 +110,7 @@ public class AuthService {
         // PENDING_ACTIVATION has no hash, so there is no password to prove ownership with.
         // Staying generic here keeps invited-but-inactive accounts undiscoverable.
         if (user.getPasswordHash() == null) {
+            passwordEncoder.matches(rawPassword, decoyHash);
             log.warn("Login attempt on {} account {} from {}", user.getStatus(), email, sourceIp);
             throw unauthorized(INVALID_CREDENTIALS);
         }
@@ -221,18 +232,24 @@ public class AuthService {
 
     /**
      * Always completes without error, whether or not the address belongs to an account.
-     * A 404 here would turn this endpoint into a way to enumerate every real user.
+     * A 404 here would turn this endpoint into a way to enumerate every real user. The email goes
+     * out after the answer does, as waiting for the mail server would give real addresses away.
      */
     @Transactional
     public void forgotPassword(String email) {
+        if (!throttle.mayEmailReset(email)) {
+            log.warn("Password reset for {} not sent: too many requests for that address", email);
+            return;
+        }
         users.findByEmailIgnoreCase(email)
                 .filter(user -> user.getStatus() != UserStatus.DISABLED)
                 .ifPresentOrElse(
                         user -> {
                             String token = activationTokens.issue(
                                     user.getId(), TokenPurpose.PASSWORD_RESET);
-                            notifications.sendPasswordReset(
-                                    user, activationTokens.passwordResetUrl(token));
+                            String url = activationTokens.passwordResetUrl(token);
+                            afterCommit(() -> Thread.startVirtualThread(
+                                    () -> notifications.sendPasswordReset(user, url)));
                         },
                         () -> log.info("Password reset requested for unknown or disabled "
                                 + "address {} — no email sent", email));
@@ -274,6 +291,16 @@ public class AuthService {
         users.save(user);
 
         log.info("Password changed for {}", user.getEmail());
+    }
+
+    /** So the link is never mailed before the token behind it exists. */
+    private static void afterCommit(Runnable action) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                action.run();
+            }
+        });
     }
 
     private User require(UUID userId) {

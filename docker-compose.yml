@@ -8,7 +8,9 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-techconnect}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-techconnect}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # This machine only: the local password is a published default. The same goes for every
+      # service below but the frontend, which phones on the same Wi-Fi need for testing.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -25,8 +27,8 @@ services:
     container_name: techconnect-mailpit
     restart: unless-stopped
     ports:
-      - "${MAILPIT_SMTP_PORT:-1025}:1025"
-      - "${MAILPIT_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
@@ -98,7 +100,7 @@ services:
       FRESHDESK_PUSH_MODE: ${FRESHDESK_PUSH_MODE:-DEMO}
       FRESHDESK_PUSH_EVENTS: ${FRESHDESK_PUSH_EVENTS:-DISPATCH_SENT,DISPATCH_ACCEPTED,DISPATCH_EXPIRED,JOB_PROGRESS,REPORT_SUBMITTED,JOB_CLOSED}
     ports:
-      - "${BACKEND_PORT:-8080}:8080"
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     healthcheck:
       # No curl in the JRE-alpine runtime image, but BusyBox's wget is already there.
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/actuator/health"]
@@ -132,7 +134,7 @@ services:
     container_name: techconnect-localstack
     restart: unless-stopped
     ports:
-      - "${LOCALSTACK_PORT:-4566}:4566"
+      - "127.0.0.1:${LOCALSTACK_PORT:-4566}:4566"
     environment:
       # cognito-idp/cognito-identity are LocalStack Pro-only; they no-op (501s) on
       # Community edition unless LOCALSTACK_AUTH_TOKEN is set and the image above

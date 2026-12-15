@@ -108,6 +108,17 @@ describe('authInterceptor', () => {
     request.flush({});
   });
 
+  it.each(['//other.test/api', `${location.origin}@other.test/api`])(
+    'never attaches the token to a look-alike of this origin (%s)',
+    (url) => {
+      http.get(url).subscribe();
+
+      const request = controller.expectOne(url);
+      expect(request.request.headers.has('Authorization')).toBe(false);
+      request.flush({});
+    },
+  );
+
   it('still attaches the token when an absolute URL names this same origin', () => {
     http.get(`${location.origin}/api/v1/admin/users`).subscribe();
 

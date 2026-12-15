@@ -30,7 +30,8 @@ const PUBLIC_PATHS = [
  * endpoint, any CDN) and nobody remembers to update this file.
  */
 function isSameOrigin(url: string): boolean {
-  return !/^https?:\/\//i.test(url) || url.startsWith(location.origin);
+  // Resolved as the browser will, so neither `//other.site` nor `https://our.site.other.com` passes.
+  return URL.canParse(url, location.href) && new URL(url, location.href).origin === location.origin;
 }
 
 /**

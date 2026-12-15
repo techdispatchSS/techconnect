@@ -5,8 +5,10 @@
     "Principal": {"Federated": "arn:aws:iam::440427555121:oidc-provider/token.actions.githubusercontent.com"},
     "Action": "sts:AssumeRoleWithWebIdentity",
     "Condition": {
-      "StringEquals": {"token.actions.githubusercontent.com:aud": "sts.amazonaws.com"},
-      "StringLike": {"token.actions.githubusercontent.com:sub": "repo:techdispatchSS/techconnect:*"}
+      "StringEquals": {
+        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+        "token.actions.githubusercontent.com:sub": "repo:techdispatchSS@318347756/techconnect@1338688699:ref:refs/heads/main"
+      }
     }
   }]
 }

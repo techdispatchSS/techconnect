@@ -4,10 +4,12 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import silver.solutions.techconnect.exception.ApiException;
@@ -34,11 +36,15 @@ public class ActivationTokenService {
 
     private final UserActivationTokenRepository tokens;
     private final TechConnectProperties properties;
+    private final Duration resetTtl;
 
     public ActivationTokenService(
-            UserActivationTokenRepository tokens, TechConnectProperties properties) {
+            UserActivationTokenRepository tokens,
+            TechConnectProperties properties,
+            @Value("${techconnect.activation.reset-token-ttl:PT1H}") Duration resetTtl) {
         this.tokens = tokens;
         this.properties = properties;
+        this.resetTtl = resetTtl;
     }
 
     /**
@@ -59,7 +65,9 @@ public class ActivationTokenService {
         entity.setUserId(userId);
         entity.setTokenHash(hash(token));
         entity.setPurpose(purpose);
-        entity.setExpiresAt(Instant.now().plus(properties.activation().tokenTtl()));
+        // An invite waits for someone's first day; a reset is for someone at the screen now.
+        entity.setExpiresAt(Instant.now().plus(
+                purpose == TokenPurpose.PASSWORD_RESET ? resetTtl : properties.activation().tokenTtl()));
         tokens.save(entity);
 
         return token;

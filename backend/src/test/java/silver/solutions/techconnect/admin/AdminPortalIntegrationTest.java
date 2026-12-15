@@ -53,6 +53,8 @@ class AdminPortalIntegrationTest extends AbstractPostgresIntegrationTest {
     @Autowired private UserRepository users;
     @Autowired private TechnicianProfileRepository technicianProfiles;
     @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private silver.solutions.techconnect.service.ActivationTokenService activationTokens;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     /** Stubbed so tests never open an SMTP connection. */
     @MockitoBean private NotificationService notifications;
@@ -536,6 +538,29 @@ class AdminPortalIntegrationTest extends AbstractPostgresIntegrationTest {
                         .content("""
                                 {"email":"definitely-nobody@nowhere.test"}"""))
                 .andExpect(status().isAccepted());
+    }
+
+    /** A reset is asked for by someone at the screen, so its link is short-lived; an invite's is not. */
+    @Test
+    void aResetLinkLastsAnHourAndAnInviteThreeDays() {
+        User user = manager(unique("links"));
+        java.time.Instant now = java.time.Instant.now();
+        for (var purpose : silver.solutions.techconnect.entity.TokenPurpose.values()) {
+            activationTokens.issue(user.getId(), purpose);
+        }
+
+        var expiries = jdbc.query(
+                "select purpose, expires_at from user_activation_tokens where user_id = ? and consumed_at is null",
+                rs -> {
+                    var found = new java.util.HashMap<String, java.time.Instant>();
+                    while (rs.next()) {
+                        found.put(rs.getString(1), rs.getTimestamp(2).toInstant());
+                    }
+                    return found;
+                },
+                user.getId());
+        assertThat(expiries.get("PASSWORD_RESET")).isBetween(now.plusSeconds(3500), now.plusSeconds(3700));
+        assertThat(expiries.get("ACTIVATION")).isAfter(now.plusSeconds(71 * 3600));
     }
 
     // ---------------------------------------------------------------------

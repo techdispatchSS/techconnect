@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import silver.solutions.techconnect.config.TechConnectProperties;
 import silver.solutions.techconnect.dto.request.auth.ActivateRequest;
 import silver.solutions.techconnect.dto.request.auth.ChangePasswordRequest;
 import silver.solutions.techconnect.dto.request.auth.ForgotPasswordRequest;
@@ -21,6 +22,7 @@ import silver.solutions.techconnect.dto.request.auth.UpdateTimeZoneRequest;
 import silver.solutions.techconnect.dto.response.auth.LoginResponse;
 import silver.solutions.techconnect.dto.response.auth.ProfileResponse;
 import silver.solutions.techconnect.security.AuthenticatedUser;
+import silver.solutions.techconnect.security.ClientIp;
 import silver.solutions.techconnect.service.AuthService;
 
 /** PRD §8.1 plus the activation and password-recovery endpoints. */
@@ -29,9 +31,11 @@ import silver.solutions.techconnect.service.AuthService;
 public class AuthController {
 
     private final AuthService authService;
+    private final TechConnectProperties properties;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, TechConnectProperties properties) {
         this.authService = authService;
+        this.properties = properties;
     }
 
     /**
@@ -62,7 +66,8 @@ public class AuthController {
 
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        return authService.login(request.email(), request.password(), http.getRemoteAddr());
+        return authService.login(request.email(), request.password(),
+                ClientIp.resolve(http, properties.security().trustedProxyHops()));
     }
 
     @PostMapping("/activate")

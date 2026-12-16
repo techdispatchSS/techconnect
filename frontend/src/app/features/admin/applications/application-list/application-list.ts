@@ -1,5 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -27,6 +35,7 @@ interface StatusTab {
   selector: 'app-application-list',
   imports: [DatePipe, ReactiveFormsModule, AdminIcon, Skeleton],
   templateUrl: './application-list.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './application-list.scss',
 })
 export class ApplicationList implements OnInit {

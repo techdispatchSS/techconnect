@@ -11,6 +11,10 @@ import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBr
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
+import silver.solutions.techconnect.security.LiveConnections;
 import silver.solutions.techconnect.security.StompAuthInterceptor;
 
 /**
@@ -31,11 +35,16 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final StompAuthInterceptor authInterceptor;
     private final TechConnectProperties properties;
+    private final LiveConnections connections;
     private TaskScheduler heartbeatScheduler;
 
-    public WebSocketConfig(StompAuthInterceptor authInterceptor, TechConnectProperties properties) {
+    public WebSocketConfig(
+            StompAuthInterceptor authInterceptor,
+            TechConnectProperties properties,
+            LiveConnections connections) {
         this.authInterceptor = authInterceptor;
         this.properties = properties;
+        this.connections = connections;
     }
 
     @Autowired
@@ -69,5 +78,19 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void configureWebSocketTransport(WebSocketTransportRegistration registration) {
         registration.setMessageSizeLimit(MAX_INBOUND_BYTES);
+        // So a socket can be closed when the sign-in behind it ends.
+        registration.addDecoratorFactory(handler -> new WebSocketHandlerDecorator(handler) {
+            @Override
+            public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+                connections.opened(session);
+                super.afterConnectionEstablished(session);
+            }
+
+            @Override
+            public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
+                connections.closed(session);
+                super.afterConnectionClosed(session, status);
+            }
+        });
     }
 }

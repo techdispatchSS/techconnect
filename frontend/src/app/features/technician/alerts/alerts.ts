@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { TechnicianAlert, TechnicianAlertType } from '../technician.models';
@@ -21,6 +21,7 @@ const TYPE_LABELS: Record<TechnicianAlertType, string> = {
   selector: 'app-technician-alerts',
   imports: [DatePipe],
   templateUrl: './alerts.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './alerts.scss',
 })
 export class Alerts implements OnInit {

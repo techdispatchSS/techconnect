@@ -1,5 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -107,6 +116,7 @@ function compareBy(key: TechnicianSortKey, a: TechnicianCandidate, b: Technician
   selector: 'app-create-dispatch',
   imports: [ReactiveFormsModule, RouterLink, TechnicianMap, Skeleton],
   templateUrl: './create-dispatch.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './create-dispatch.scss',
 })
 export class CreateDispatch implements OnInit, OnDestroy {

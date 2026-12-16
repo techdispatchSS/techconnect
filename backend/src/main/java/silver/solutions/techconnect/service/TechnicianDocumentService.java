@@ -17,6 +17,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,6 +61,10 @@ public class TechnicianDocumentService {
     public static final int EXPIRING_DAYS = 30;
     /** The second, last reminder. */
     public static final int FINAL_REMINDER_DAYS = 7;
+    /** Far more than anyone needs; there so one account can't fill the bucket. */
+    static final int MAX_CURRENT = 50;
+    /** Renewals don't add to the current ones, so uploads are limited by the day as well. */
+    static final int MAX_PER_DAY = 20;
     /** Whose "today" it is when the technician's own zone is not known yet. */
     static final ZoneId DEFAULT_ZONE = ZoneId.of("Africa/Johannesburg");
 
@@ -156,6 +161,7 @@ public class TechnicianDocumentService {
         if (file == null || file.isEmpty()) {
             throw ApiException.badRequest("Choose the file to upload.");
         }
+        requireRoom(technicianId, upload);
         byte[] bytes;
         try {
             bytes = file.getBytes();
@@ -173,7 +179,10 @@ public class TechnicianDocumentService {
         storage.put(key, bytes, info.contentType());
         try {
             TechnicianDocument saved = transaction.execute(status -> {
+                // One upload at a time per technician, so several at once can't slip past the limit.
+                users.lockById(technicianId);
                 requireRenewable(technicianId, upload);
+                requireRoom(technicianId, upload);
                 TechnicianDocument document = new TechnicianDocument();
                 document.setTechnicianId(technicianId);
                 document.setKind(kind);
@@ -336,6 +345,19 @@ public class TechnicianDocumentService {
             if (documents.replacedApplicationDocuments(technicianId).contains(upload.replacesApplicationDocumentId())) {
                 throw ApiException.conflict("That document has already been renewed.");
             }
+        }
+    }
+
+    private void requireRoom(UUID technicianId, Upload upload) {
+        Instant yesterday = Instant.now().minus(1, ChronoUnit.DAYS);
+        if (documents.countByTechnicianIdAndCreatedAtAfter(technicianId, yesterday) >= MAX_PER_DAY) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "You can upload " + MAX_PER_DAY + " documents a day. Please try again tomorrow.");
+        }
+        if (upload.replacesId() == null
+                && documents.countByTechnicianIdAndReplacedAtIsNull(technicianId) >= MAX_CURRENT) {
+            throw ApiException.conflict("You already have " + MAX_CURRENT
+                    + " documents. Renew one of those instead of adding another.");
         }
     }
 

@@ -7,6 +7,7 @@ import {
   output,
   signal,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 
 /** Longest edge kept: plenty to see a fault or a finished install, a fraction of the upload. */
@@ -28,6 +29,7 @@ export function inPageCameraAvailable(): boolean {
 @Component({
   selector: 'app-camera-capture',
   templateUrl: './camera-capture.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './camera-capture.scss',
 })
 export class CameraCapture implements AfterViewInit, OnDestroy {

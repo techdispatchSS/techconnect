@@ -1,5 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -33,6 +41,7 @@ const AVAILABILITY_LABELS: Record<TechnicianAvailability, string> = {
   selector: 'app-technician-roster',
   imports: [ReactiveFormsModule, RouterLink, DatePipe, ExpiringDocuments, Skeleton],
   templateUrl: './technician-roster.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './technician-roster.scss',
 })
 export class TechnicianRoster implements OnInit {

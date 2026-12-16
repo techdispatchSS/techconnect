@@ -50,6 +50,7 @@ class RealtimePushIntegrationTest extends AbstractDispatchIntegrationTest {
     @LocalServerPort private int port;
     @Autowired private SimpUserRegistry socketUsers;
     @Autowired private JobRepository jobs;
+    @Autowired private silver.solutions.techconnect.security.LiveConnections connections;
     @Autowired private TechConnectProperties properties;
 
     private final List<StompSession> sessions = new ArrayList<>();
@@ -137,6 +138,46 @@ class RealtimePushIntegrationTest extends AbstractDispatchIntegrationTest {
         assertThat(connect(token, properties.appBaseUrl()).isConnected()).isTrue();
         assertThatThrownBy(() -> connect(token, "https://evil.example"))
                 .isInstanceOf(ExecutionException.class);
+    }
+
+    @Test
+    void deactivatingSomeoneClosesTheirSocketAndNobodyElses() throws Exception {
+        User leaver = technician("leaver", TechnicianStatus.AVAILABLE);
+        User stayer = technician("stayer", TechnicianStatus.AVAILABLE);
+        StompSession leaving = connect(tokenFor(leaver));
+        StompSession staying = connect(tokenFor(stayer));
+        User manager = new User();
+        manager.setEmail(unique("manager"));
+        manager.setName("Test Manager");
+        manager.setRole(silver.solutions.techconnect.entity.UserRole.MANAGER);
+        manager.setStatus(silver.solutions.techconnect.entity.UserStatus.ACTIVE);
+        manager.setPasswordHash(passwordEncoder.encode(PASSWORD));
+        users.save(manager);
+
+        mvc.perform(post("/v1/admin/users/{id}/deactivate", leaver.getId())
+                        .header("Authorization", "Bearer " + tokenFor(manager)))
+                .andExpect(status().isOk());
+
+        await().atMost(Duration.ofSeconds(WITHIN_SECONDS)).until(() -> !leaving.isConnected());
+        assertThat(staying.isConnected()).isTrue();
+    }
+
+    /** As when another instance handled the change, so nothing told this one about it. */
+    @Test
+    void theSweepClosesASocketWhoseSignInHasEnded() throws Exception {
+        User user = technician("elsewhere", TechnicianStatus.AVAILABLE);
+        User stayer = technician("untouched", TechnicianStatus.AVAILABLE);
+        StompSession ended = connect(tokenFor(user));
+        StompSession staying = connect(tokenFor(stayer));
+        User changed = users.findById(user.getId()).orElseThrow();
+        changed.setTokenVersion(changed.getTokenVersion() + 1);
+        users.save(changed);
+        assertThat(ended.isConnected()).isTrue();
+
+        connections.sweep();
+
+        await().atMost(Duration.ofSeconds(WITHIN_SECONDS)).until(() -> !ended.isConnected());
+        assertThat(staying.isConnected()).isTrue();
     }
 
     private LinkedBlockingQueue<RealtimeEvent> subscribe(String token, String destination) throws Exception {

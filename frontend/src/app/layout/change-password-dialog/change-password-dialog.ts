@@ -1,5 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ViewEncapsulation, inject, signal } from '@angular/core';
+import {
+  Component,
+  ViewEncapsulation,
+  inject,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -11,6 +17,7 @@ import {
   PASSWORD_MIN_LENGTH,
   passwordValidators,
   passwordsMatch,
+  weakPasswordMessage,
 } from '../../shared/password.validators';
 
 /** Self-service password change, available to every role from the toolbar menu. */
@@ -22,6 +29,7 @@ import {
   // See profile-dialog.ts for why: this dialog's content portals to <body>, outside the
   // component tree, so scoped encapsulation (and any ancestor's CSS custom properties)
   // wouldn't reach it either way.
+  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class ChangePasswordDialog {
@@ -76,11 +84,12 @@ export class ChangePasswordDialog {
       error: (error: unknown) => {
         this.submitting.set(false);
         this.errorMessage.set(
-          error instanceof HttpErrorResponse && error.status === 401
-            ? 'Your current password is incorrect.'
-            : error instanceof HttpErrorResponse && error.status === 429
-              ? 'Too many attempts. Please try again in a few minutes.'
-              : 'Could not change your password right now. Please try again.',
+          weakPasswordMessage(error) ??
+            (error instanceof HttpErrorResponse && error.status === 401
+              ? 'Your current password is incorrect.'
+              : error instanceof HttpErrorResponse && error.status === 429
+                ? 'Too many attempts. Please try again in a few minutes.'
+                : 'Could not change your password right now. Please try again.'),
         );
       },
     });

@@ -1,6 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { forkJoin } from 'rxjs';
 
@@ -18,6 +25,7 @@ import { AdminIcon } from '../ui/admin-icon/admin-icon';
   selector: 'app-invites',
   imports: [DatePipe, MatSnackBarModule, AdminIcon, Skeleton],
   templateUrl: './invites.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './invites.scss',
 })
 export class Invites implements OnInit {

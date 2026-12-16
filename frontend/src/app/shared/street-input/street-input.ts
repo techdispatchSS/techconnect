@@ -1,4 +1,12 @@
-import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  output,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
@@ -30,6 +38,7 @@ export type PickedPlace = PickedAddress & {
   selector: 'app-street-input',
   imports: [ReactiveFormsModule, TrimOnBlur],
   templateUrl: './street-input.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './street-input.scss',
 })
 export class StreetInput {

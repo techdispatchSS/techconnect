@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnInit, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 
 /** What a technician's document is (mirrors the backend `DocumentKind`). */
 export type DocumentKind =
@@ -47,6 +47,7 @@ export function expiryLabel(daysLeft: number): string {
 @Component({
   selector: 'app-expiring-documents',
   templateUrl: './expiring-documents.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './expiring-documents.scss',
 })
 export class ExpiringDocuments implements OnInit {

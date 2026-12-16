@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { JobAlertsService } from './job-alerts.service';
@@ -8,6 +8,7 @@ import { JobAlertsService } from './job-alerts.service';
   selector: 'app-job-alerts',
   imports: [RouterLink],
   templateUrl: './job-alerts.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './job-alerts.scss',
 })
 export class JobAlerts {

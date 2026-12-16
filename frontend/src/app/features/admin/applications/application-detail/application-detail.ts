@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -29,6 +29,7 @@ import { RejectApplicationDialog } from '../reject-application-dialog/reject-app
   selector: 'app-application-detail',
   imports: [DatePipe, RouterLink, MatDialogModule, MatSnackBarModule, AdminIcon, Skeleton],
   templateUrl: './application-detail.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './application-detail.scss',
 })
 export class ApplicationDetailPage implements OnInit {

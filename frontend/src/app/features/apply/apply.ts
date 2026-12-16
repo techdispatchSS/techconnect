@@ -7,6 +7,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -89,6 +90,7 @@ const OTHER_ID = /^[\p{L}\p{N}][\p{L}\p{N} /.:#()_-]{1,30}[\p{L}\p{N}]$/u;
   selector: 'app-apply',
   imports: [ReactiveFormsModule, RouterLink, TrimOnBlur, Logo, StreetInput],
   templateUrl: './apply.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['../auth/auth-page.scss', './apply.scss'],
 })
 export class Apply {

@@ -1,5 +1,13 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -54,6 +62,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     InstallButton,
   ],
   templateUrl: './app-shell.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app-shell.scss',
 })
 export class AppShell implements OnInit {

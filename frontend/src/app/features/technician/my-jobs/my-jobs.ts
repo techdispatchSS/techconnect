@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
@@ -17,6 +17,7 @@ import { TechnicianApiService } from '../technician-api.service';
   selector: 'app-my-jobs',
   imports: [RouterLink],
   templateUrl: './my-jobs.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './my-jobs.scss',
 })
 export class MyJobs {

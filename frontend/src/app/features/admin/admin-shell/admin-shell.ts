@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -62,6 +63,7 @@ interface NavItem {
     InstallButton,
   ],
   templateUrl: './admin-shell.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-shell.scss',
 })
 export class AdminShell implements OnInit {

@@ -1,4 +1,12 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -34,6 +42,7 @@ const STAGE_LABELS: Record<JobStage, string> = {
   selector: 'app-job-list',
   imports: [PhotoViewer, ReactiveFormsModule, Skeleton],
   templateUrl: './job-list.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './job-list.scss',
 })
 export class JobList implements OnInit {

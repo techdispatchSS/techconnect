@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
@@ -23,6 +23,7 @@ import { AdminIcon } from '../ui/admin-icon/admin-icon';
   selector: 'app-audit-list',
   imports: [DatePipe, ReactiveFormsModule, RouterLink, AdminIcon, Skeleton],
   templateUrl: './audit-list.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './audit-list.scss',
 })
 export class AuditList implements OnInit {

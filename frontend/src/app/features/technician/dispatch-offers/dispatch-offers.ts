@@ -1,6 +1,14 @@
 import { TitleCasePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, output, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  output,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, catchError, from, interval, merge, of, startWith, switchMap } from 'rxjs';
 
@@ -33,6 +41,7 @@ export function timeLeft(expiresAt: string, now: number): string | null {
   selector: 'app-dispatch-offers',
   imports: [TitleCasePipe],
   templateUrl: './dispatch-offers.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './dispatch-offers.scss',
 })
 export class DispatchOffers {

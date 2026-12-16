@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { ControllerApiService } from '../controller-api.service';
@@ -13,6 +21,7 @@ import { Incident } from '../controller.models';
   selector: 'app-site-notes',
   imports: [ReactiveFormsModule],
   templateUrl: './site-notes.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './site-notes.scss',
 })
 export class SiteNotes {

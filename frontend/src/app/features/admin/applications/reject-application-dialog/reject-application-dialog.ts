@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 
@@ -20,6 +20,7 @@ export interface RejectApplicationDialogData {
   selector: 'app-reject-application-dialog',
   imports: [ReactiveFormsModule, MatDialogModule],
   templateUrl: './reject-application-dialog.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './reject-application-dialog.scss',
 })
 export class RejectApplicationDialog {

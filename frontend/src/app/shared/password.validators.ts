@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 
 /**
@@ -13,6 +14,20 @@ export const passwordValidators: ValidatorFn[] = [
   Validators.minLength(PASSWORD_MIN_LENGTH),
   Validators.maxLength(PASSWORD_MAX_LENGTH),
 ];
+
+/**
+ * What to tell someone whose new password the server found too easy to guess (422), or null when
+ * something else went wrong. The server decides, as it also knows their name and email.
+ */
+export function weakPasswordMessage(error: unknown): string | null {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 422) {
+    return null;
+  }
+  return (
+    (error.error as { error?: string } | null)?.error ??
+    'That password is too easy to guess. Choose a different one.'
+  );
+}
 
 /**
  * Cross-field check that the confirmation matches. Applied to the form group, with the error

@@ -27,10 +27,9 @@ import silver.solutions.techconnect.exception.ApiException;
  * <p>What this does and does not do. It stops the common attacks: a script or executable
  * renamed to {@code .pdf}, a file whose declared type lies, an image with a payload appended
  * after its end marker, a decompression-bomb image, and PDFs carrying JavaScript or launch
- * actions. It is NOT a malware scanner. PDF active-content detection is a best-effort scan of
+ * actions, and it hands whatever passes to {@link VirusScanner}. PDF active-content detection is a best-effort scan of
  * the raw bytes and cannot see inside compressed object streams, which is why downloads are
- * also served as attachments with a locked-down CSP and {@code nosniff} (see the controller),
- * and why a real antivirus scan is the recommended next step.
+ * also served as attachments with a locked-down CSP and {@code nosniff} (see the controller).
  */
 @Component
 public class UploadInspector {
@@ -57,6 +56,12 @@ public class UploadInspector {
 
     /** PDF lets any character of a name be written as #XX, e.g. /J#61vaScript. */
     private static final Pattern PDF_NAME_ESCAPE = Pattern.compile("#([0-9A-Fa-f]{2})");
+
+    private final VirusScanner virusScanner;
+
+    public UploadInspector(VirusScanner virusScanner) {
+        this.virusScanner = virusScanner;
+    }
 
     /** Verified, normalised facts about an upload. */
     public record Inspected(
@@ -124,6 +129,9 @@ public class UploadInspector {
                 }
             }
         }
+
+        // Last, as it is the only check that costs more than a glance at the bytes.
+        virusScanner.requireClean(bytes, label);
 
         return new Inspected(
                 kind.mime, kind.extension, safeFilename(claimedFilename, kind), sha256(bytes),

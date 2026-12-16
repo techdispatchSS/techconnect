@@ -1,6 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { filter, interval } from 'rxjs';
@@ -34,6 +42,7 @@ const REFRESH_INTERVAL_MS = 10_000;
   selector: 'app-ticket-progress',
   imports: [RouterLink, DatePipe, Skeleton],
   templateUrl: './ticket-progress.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './ticket-progress.scss',
 })
 export class TicketProgress implements OnInit {

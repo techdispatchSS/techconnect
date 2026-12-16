@@ -12,7 +12,7 @@ class UploadInspectorTest {
 
     private static final long TEN_MB = 10L * 1024 * 1024;
 
-    private final UploadInspector inspector = new UploadInspector();
+    private final UploadInspector inspector = new UploadInspector(new VirusScanner("", 3310));
 
     private byte[] pdf(String extra) {
         return ("%PDF-1.4\n% padding so the fixture clears the minimum size check .......\n"

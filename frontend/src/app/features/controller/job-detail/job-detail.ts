@@ -1,6 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -63,6 +71,7 @@ const DEMO_STEPS: Partial<Record<JobStatus, { to: JobStatus; label: string }>> =
   selector: 'app-job-detail',
   imports: [AuthImage, DatePipe, PhotoViewer, ReactiveFormsModule, RouterLink, Skeleton],
   templateUrl: './job-detail.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './job-detail.scss',
 })
 export class JobDetailPage implements OnInit {

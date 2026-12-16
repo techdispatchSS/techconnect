@@ -1,5 +1,5 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { TechnicianApiService } from '../technician-api.service';
 import { MyWeek as MyWeekFigures, MyWeekPeriod, MyWeekPeriodKey } from '../technician.models';
@@ -19,6 +19,7 @@ const PERIOD_LABELS: Readonly<Record<MyWeekPeriodKey, string>> = {
   selector: 'app-my-week',
   imports: [DatePipe, DecimalPipe],
   templateUrl: './my-week.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './my-week.scss',
 })
 export class MyWeek {

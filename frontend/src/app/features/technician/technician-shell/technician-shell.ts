@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -37,6 +38,7 @@ import { JobSyncService } from '../offline/job-sync.service';
   encapsulation: ViewEncapsulation.None,
   imports: [RouterOutlet, RouterLink, MatDialogModule, MatMenuModule, Logo, InstallButton],
   templateUrl: './technician-shell.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: '../../controller/controller-shell/controller-shell.scss',
 })
 export class TechnicianShell implements OnInit {

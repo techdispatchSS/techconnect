@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -9,6 +9,7 @@ import {
   PASSWORD_MIN_LENGTH,
   passwordValidators,
   passwordsMatch,
+  weakPasswordMessage,
 } from '../../../shared/password.validators';
 import { Logo } from '../../../shared/logo/logo';
 
@@ -22,6 +23,7 @@ export type SetPasswordMode = 'ACTIVATE' | 'RESET';
   selector: 'app-set-password',
   imports: [ReactiveFormsModule, RouterLink, Logo],
   templateUrl: './set-password.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: '../auth-page.scss',
 })
 export class SetPassword {
@@ -89,9 +91,10 @@ export class SetPassword {
       error: (error: unknown) => {
         this.submitting.set(false);
         this.errorMessage.set(
-          error instanceof HttpErrorResponse && error.status === 400
-            ? 'This link is invalid or has expired. Links are single-use and do not last forever. Request a new one below.'
-            : 'Could not set your password right now. Please try again.',
+          weakPasswordMessage(error) ??
+            (error instanceof HttpErrorResponse && error.status === 400
+              ? 'This link is invalid or has expired. Links are single-use and do not last forever. Request a new one below.'
+              : 'Could not set your password right now. Please try again.'),
         );
       },
     });

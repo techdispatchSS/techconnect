@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
@@ -10,6 +10,7 @@ import { Logo } from '../../../shared/logo/logo';
   selector: 'app-forgot-password',
   imports: [ReactiveFormsModule, RouterLink, TrimOnBlur, Logo],
   templateUrl: './forgot-password.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: '../auth-page.scss',
 })
 export class ForgotPassword {

@@ -8,8 +8,8 @@ behind nginx in production/Docker.
 ## Prerequisites
 
 - **Java 21** (backend)
-- **Node.js 22** and npm (frontend — see `frontend/package.json` for the Angular CLI version)
-- **Docker** and **Docker Compose** (Postgres, Mailpit, LocalStack, and optionally the full
+- **Node.js 22.22.3 or newer** (or 24.15+) and npm (frontend — see `frontend/package.json` for the Angular CLI version)
+- **Docker** and **Docker Compose** (Postgres, ClamAV, Mailpit, LocalStack, and optionally the full
   containerised stack below)
 
 ## Run the full stack
@@ -29,7 +29,7 @@ openssl rand -base64 48
 docker compose up -d --build
 ```
 
-This builds and runs every service: Postgres, [Mailpit](http://localhost:8025) (catches
+This builds and runs every service: Postgres, ClamAV (scans uploads), [Mailpit](http://localhost:8025) (catches
 activation/reset emails locally), LocalStack, the Spring Boot API, and the Angular frontend
 behind nginx.
 

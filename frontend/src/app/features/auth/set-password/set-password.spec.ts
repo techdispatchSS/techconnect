@@ -88,6 +88,27 @@ describe('SetPassword', () => {
       expect(el.querySelector<HTMLButtonElement>('.auth-submit')!.disabled).toBe(false);
     });
 
+    it('says a guessable password is the problem, not the link', async () => {
+      await setup({
+        mode: 'RESET',
+        token: 'abc',
+        response: () =>
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 422,
+                error: { error: 'That password is too easy to guess.' },
+              }),
+          ),
+      });
+
+      await submit();
+
+      const alert = el.querySelector('[role="alert"]')?.textContent ?? '';
+      expect(alert).toContain('too easy to guess');
+      expect(alert).not.toContain('expired');
+    });
+
     it('uses a generic message for failures that are not a bad token', async () => {
       await setup({
         mode: 'RESET',

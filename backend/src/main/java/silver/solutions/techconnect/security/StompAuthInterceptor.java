@@ -11,6 +11,7 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Component;
@@ -39,11 +40,15 @@ public class StompAuthInterceptor implements ChannelInterceptor {
 
     private final JwtDecoder jwtDecoder;
     private final TechConnectJwtAuthenticationConverter jwtConverter;
+    private final LiveConnections connections;
 
     public StompAuthInterceptor(
-            JwtDecoder jwtDecoder, TechConnectJwtAuthenticationConverter jwtConverter) {
+            JwtDecoder jwtDecoder,
+            TechConnectJwtAuthenticationConverter jwtConverter,
+            LiveConnections connections) {
         this.jwtDecoder = jwtDecoder;
         this.jwtConverter = jwtConverter;
+        this.connections = connections;
     }
 
     @Override
@@ -68,9 +73,11 @@ public class StompAuthInterceptor implements ChannelInterceptor {
             throw new MessagingException("Sign in to connect.");
         }
         try {
-            AbstractAuthenticationToken authentication =
-                    jwtConverter.convert(jwtDecoder.decode(header.substring(BEARER.length())));
+            Jwt jwt = jwtDecoder.decode(header.substring(BEARER.length()));
+            AbstractAuthenticationToken authentication = jwtConverter.convert(jwt);
             AuthenticatedUser user = (AuthenticatedUser) authentication.getPrincipal();
+            connections.signedIn(accessor.getSessionId(), new LiveConnections.SignIn(
+                    user.id(), TechConnectJwtAuthenticationConverter.tokenVersionOf(jwt), jwt.getExpiresAt()));
             return new SocketUser(user.id(), user.role());
         } catch (JwtException | AuthenticationException e) {
             throw new MessagingException("Sign in to connect.");

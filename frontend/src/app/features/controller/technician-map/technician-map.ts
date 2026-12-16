@@ -6,6 +6,7 @@ import {
   OnChanges,
   OnDestroy,
   ViewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import * as L from 'leaflet';
 
@@ -31,6 +32,7 @@ export interface MapPin {
 @Component({
   selector: 'app-technician-map',
   template: `<div #host class="tm-host"></div>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './technician-map.scss',
 })
 export class TechnicianMap implements AfterViewInit, OnChanges, OnDestroy {

@@ -1,4 +1,11 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
 import { Skeleton } from '../../../shared/skeleton/skeleton';
@@ -36,6 +43,7 @@ const PRESETS = [
   selector: 'app-reports',
   imports: [ReactiveFormsModule, Skeleton],
   templateUrl: './reports.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './reports.scss',
 })
 export class Reports implements OnInit {

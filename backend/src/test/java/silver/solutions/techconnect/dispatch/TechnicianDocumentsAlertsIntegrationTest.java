@@ -58,6 +58,8 @@ class TechnicianDocumentsAlertsIntegrationTest extends AbstractDispatchIntegrati
     @MockitoBean private PushSender sender;
     @Autowired private TechnicianDocumentService documentService;
     @Autowired private TechnicianDocumentRepository documents;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private org.springframework.transaction.support.TransactionTemplate transaction;
 
     @BeforeEach
     void pushesSucceed() {
@@ -244,6 +246,40 @@ class TechnicianDocumentsAlertsIntegrationTest extends AbstractDispatchIntegrati
     }
 
     @Test
+    void aTechnicianCannotFillTheStorage() throws Exception {
+        User technician = technician("hoarder", TechnicianStatus.AVAILABLE);
+        String token = tokenFor(technician);
+        String first = JsonPath.read(upload(token, "CERTIFICATE", "First", null, null, null)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        fill(technician, 49);
+
+        // Full: nothing new, but a renewal of one they have still goes through.
+        upload(token, "CERTIFICATE", "One more", null, null, null).andExpect(status().isConflict());
+        upload(token, "CERTIFICATE", "First", null, null, first).andExpect(status().isCreated());
+    }
+
+    @Test
+    void uploadsAreLimitedByTheDayEvenWhenManyArriveAtOnce() throws Exception {
+        User technician = technician("eager", TechnicianStatus.AVAILABLE);
+        String token = tokenFor(technician);
+
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+            var results = pool.invokeAll(java.util.Collections.nCopies(26,
+                    (java.util.concurrent.Callable<Integer>) () ->
+                            upload(token, "CERTIFICATE", "Burst", null, null, null)
+                                    .andReturn().getResponse().getStatus()));
+            int stored = 0;
+            for (var result : results) {
+                assertThat(result.get()).isIn(201, 429);
+                stored += result.get() == 201 ? 1 : 0;
+            }
+            assertThat(stored).isEqualTo(20);
+        }
+        assertThat(documents.findByTechnicianIdOrderByCreatedAtDesc(technician.getId())).hasSize(20);
+    }
+
+    @Test
     void remindersGoOutThirtyAndSevenDaysBeforeExpiryAndOnlyOnce() throws Exception {
         User technician = technician("reminded", TechnicianStatus.AVAILABLE);
         String token = tokenFor(technician);
@@ -282,6 +318,24 @@ class TechnicianDocumentsAlertsIntegrationTest extends AbstractDispatchIntegrati
 
         verify(notifications, never()).sendDocumentExpiring(
                 argThatIs(technician), anyString(), any(LocalDate.class), anyLong());
+    }
+
+    /** Documents from before today, so they count towards the total and not towards the day. */
+    private void fill(User technician, int count) {
+        for (int i = 0; i < count; i++) {
+            TechnicianDocument document = new TechnicianDocument();
+            document.setTechnicianId(technician.getId());
+            document.setKind(silver.solutions.techconnect.entity.DocumentKind.CERTIFICATE);
+            document.setTitle("Cert " + i);
+            document.setOriginalFilename("cert.pdf");
+            document.setContentType("application/pdf");
+            document.setSizeBytes(1L);
+            document.setSha256("0".repeat(64));
+            document.setStorageKey("technicians/" + UUID.randomUUID());
+            UUID id = documents.save(document).getId();
+            transaction.executeWithoutResult(saved -> jdbc.update(
+                    "update technician_documents set created_at = now() - interval '3 days' where id = ?", id));
+        }
     }
 
     // --- helpers --------------------------------------------------------------------------------

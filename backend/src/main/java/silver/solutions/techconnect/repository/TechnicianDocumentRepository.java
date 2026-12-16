@@ -15,6 +15,10 @@ public interface TechnicianDocumentRepository extends JpaRepository<TechnicianDo
 
     List<TechnicianDocument> findByTechnicianIdOrderByCreatedAtDesc(UUID technicianId);
 
+    long countByTechnicianIdAndReplacedAtIsNull(UUID technicianId);
+
+    long countByTechnicianIdAndCreatedAtAfter(UUID technicianId, Instant since);
+
     /** Application documents this technician has uploaded a renewal of. */
     @Query("""
             select d.replacesApplicationDocumentId from TechnicianDocument d

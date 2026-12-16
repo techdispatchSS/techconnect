@@ -11,6 +11,7 @@ import {
   output,
   signal,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 
 import { AuthImage } from '../auth-image/auth-image';
@@ -40,6 +41,7 @@ const DRAG_THRESHOLD = 4;
   selector: 'app-photo-viewer',
   imports: [AuthImage],
   templateUrl: './photo-viewer.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './photo-viewer.scss',
 })
 export class PhotoViewer {

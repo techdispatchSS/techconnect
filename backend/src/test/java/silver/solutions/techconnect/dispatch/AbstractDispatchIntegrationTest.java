@@ -140,10 +140,14 @@ abstract class AbstractDispatchIntegrationTest extends AbstractPostgresIntegrati
     }
 
     private String tokenFor(String email) throws Exception {
+        return tokenFor(email, PASSWORD);
+    }
+
+    String tokenFor(String email, String password) throws Exception {
         String body = mvc.perform(post("/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"%s","password":"%s"}""".formatted(email, PASSWORD)))
+                                {"email":"%s","password":"%s"}""".formatted(email, password)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.token");

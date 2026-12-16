@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -44,6 +44,7 @@ const PHONE_PATTERN = /^[0-9+()\- ]*$/;
   selector: 'app-incident-create',
   imports: [ReactiveFormsModule, RouterLink, StreetInput, TrimOnBlur],
   templateUrl: './incident-create.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './incident-create.scss',
 })
 export class IncidentCreate {

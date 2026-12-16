@@ -52,6 +52,8 @@ public abstract class AbstractPostgresIntegrationTest {
         registry.add("techconnect.push.web.api-key", () -> "");
         // Every test signs in from the one address; AuthThrottleTest covers the limit itself.
         registry.add("techconnect.security.auth-requests-per-ip", () -> "1000000");
+        // Uploads are not scanned; VirusScannerTest covers that.
+        registry.add("techconnect.virus-scan.host", () -> "");
         // No control-room line unless a test sets one.
         registry.add("techconnect.control-room-phone", () -> "");
         // Never Google, whatever key the developer has set: travel distances are straight lines.

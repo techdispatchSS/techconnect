@@ -1,6 +1,15 @@
 import { DatePipe, TitleCasePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
@@ -31,6 +40,7 @@ import { Coordinates, JobContactRole, MyJob, TicketFile } from '../technician.mo
   selector: 'app-technician-job',
   imports: [AuthImage, DatePipe, JobPhotos, JobReportForm, RouterLink, TitleCasePipe],
   templateUrl: './technician-job.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './technician-job.scss',
 })
 export class TechnicianJob implements OnInit {

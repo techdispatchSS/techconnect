@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { JOB_STATUS_LABELS, JobSummary } from '../../controller/controller.models';
@@ -15,6 +15,7 @@ const PAGE_SIZE = 20;
   selector: 'app-past-jobs',
   imports: [DatePipe, RouterLink],
   templateUrl: './past-jobs.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './past-jobs.scss',
 })
 export class PastJobs {

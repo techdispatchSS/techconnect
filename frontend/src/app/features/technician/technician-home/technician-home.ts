@@ -1,6 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 
@@ -24,6 +32,7 @@ type LocationState = 'unknown' | 'shared' | 'blocked';
   selector: 'app-technician-home',
   imports: [DatePipe, DispatchOffers, JobAlerts, MyJobs],
   templateUrl: './technician-home.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './technician-home.scss',
 })
 export class TechnicianHome {

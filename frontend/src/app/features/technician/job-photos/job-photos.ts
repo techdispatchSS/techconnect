@@ -1,6 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 
 import { AuthImage } from '../../../shared/auth-image/auth-image';
 import { CameraCapture, inPageCameraAvailable } from '../camera-capture/camera-capture';
@@ -35,6 +43,7 @@ const BEFORE_FROM: readonly JobStatus[] = [
   selector: 'app-job-photos',
   imports: [AuthImage, CameraCapture, NgTemplateOutlet],
   templateUrl: './job-photos.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './job-photos.scss',
 })
 export class JobPhotos {

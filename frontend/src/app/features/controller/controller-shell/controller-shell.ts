@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -63,6 +64,7 @@ function ago(iso: string): string {
     InstallButton,
   ],
   templateUrl: './controller-shell.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './controller-shell.scss',
 })
 export class ControllerShell implements OnInit {

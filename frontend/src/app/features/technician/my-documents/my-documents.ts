@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import {
@@ -31,6 +31,7 @@ const KINDS: DocumentKind[] = [
   selector: 'app-my-documents',
   imports: [DatePipe, ReactiveFormsModule],
   templateUrl: './my-documents.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './my-documents.scss',
 })
 export class MyDocuments implements OnInit {

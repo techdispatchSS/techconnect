@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { Router } from '@angular/router';
@@ -11,6 +11,7 @@ import { Logo } from '../../../shared/logo/logo';
   selector: 'app-forbidden',
   imports: [MatButtonModule, MatCardModule, Logo],
   templateUrl: './forbidden.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: '../../auth/auth-page.scss',
 })
 export class Forbidden {

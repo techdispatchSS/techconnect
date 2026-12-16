@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
@@ -58,6 +65,7 @@ const ROLE_CARDS: readonly RoleCard[] = (['TECHNICIAN', 'CONTROLLER', 'MANAGER']
   selector: 'app-user-create',
   imports: [ReactiveFormsModule, RouterLink, MatSnackBarModule, AdminIcon, StreetInput, TrimOnBlur],
   templateUrl: './user-create.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './user-create.scss',
 })
 export class UserCreate {

@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,8 @@ import silver.solutions.techconnect.mapper.AddressMapper;
 import silver.solutions.techconnect.mapper.UserMapper;
 import silver.solutions.techconnect.repository.UserRepository;
 import silver.solutions.techconnect.security.AuthThrottle;
+import silver.solutions.techconnect.security.PasswordStrength;
+import silver.solutions.techconnect.security.SessionsRevoked;
 import silver.solutions.techconnect.util.ChangeTracker;
 import silver.solutions.techconnect.util.Strings;
 
@@ -53,6 +56,7 @@ public class AuthService {
     private final UserMapper userMapper;
     private final AddressMapper addressMapper;
     private final AuthThrottle throttle;
+    private final ApplicationEventPublisher events;
     /** Checked when there is no real hash, so those sign-ins take as long as any other. */
     private final String decoyHash;
 
@@ -66,7 +70,8 @@ public class AuthService {
             AdminAuditService audit,
             UserMapper userMapper,
             AddressMapper addressMapper,
-            AuthThrottle throttle) {
+            AuthThrottle throttle,
+            ApplicationEventPublisher events) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -77,6 +82,7 @@ public class AuthService {
         this.userMapper = userMapper;
         this.addressMapper = addressMapper;
         this.throttle = throttle;
+        this.events = events;
         this.decoyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -226,6 +232,7 @@ public class AuthService {
             throw ApiException.badRequest("This account has been deactivated.");
         }
 
+        PasswordStrength.require(rawPassword, user.getName(), user.getEmail());
         user.setPasswordHash(passwordEncoder.encode(rawPassword));
         user.setStatus(UserStatus.ACTIVE);
         user.setActivatedAt(Instant.now());
@@ -270,6 +277,7 @@ public class AuthService {
             throw ApiException.badRequest("This account has been deactivated.");
         }
 
+        PasswordStrength.require(rawPassword, user.getName(), user.getEmail());
         user.setPasswordHash(passwordEncoder.encode(rawPassword));
         // A reset is the remedy for a suspected compromise, so every session opened with
         // the old password has to stop working immediately.
@@ -277,6 +285,8 @@ public class AuthService {
         user.setStatus(UserStatus.ACTIVE);
         clearLockState(user);
         users.save(user);
+
+        events.publishEvent(new SessionsRevoked(user.getId()));
 
         log.info("Password reset completed for {}", user.getEmail());
     }
@@ -296,9 +306,12 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Current password is incorrect");
         }
 
+        PasswordStrength.require(newPassword, user.getName(), user.getEmail());
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setTokenVersion(user.getTokenVersion() + 1);
         users.save(user);
+
+        events.publishEvent(new SessionsRevoked(user.getId()));
 
         log.info("Password changed for {}", user.getEmail());
     }

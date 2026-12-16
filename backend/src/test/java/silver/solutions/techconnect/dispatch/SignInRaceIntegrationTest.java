@@ -51,6 +51,27 @@ class SignInRaceIntegrationTest extends AbstractDispatchIntegrationTest {
         assertThat(statuses).filteredOn(status -> status == 400).hasSize(AT_ONCE - 1);
     }
 
+    /** The link has to survive a refused password, or the person is locked out by a bad choice. */
+    @Test
+    void aWellKnownPasswordIsRefusedAndTheLinkStillWorks() throws Exception {
+        User user = technician("weak", TechnicianStatus.AVAILABLE);
+        String token = activationTokens.issue(user.getId(), TokenPurpose.PASSWORD_RESET);
+        String reset = "{\"token\":\"" + token + "\",\"password\":\"%s\"}";
+
+        assertThat(send("/v1/auth/reset-password", reset.formatted("password1234"))).isEqualTo(422);
+        assertThat(login(user, PASSWORD)).isEqualTo(200);
+
+        assertThat(send("/v1/auth/reset-password", reset.formatted("kettle-orbit-violin"))).isEqualTo(204);
+        String session = tokenFor(user.getEmail(), "kettle-orbit-violin");
+        assertThat(mvc.perform(post("/v1/auth/change-password")
+                        .header("Authorization", "Bearer " + session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword":"kettle-orbit-violin","newPassword":"Summer2026!!"}"""))
+                .andReturn().getResponse().getStatus()).isEqualTo(422);
+        assertThat(login(user, "kettle-orbit-violin")).isEqualTo(200);
+    }
+
     @Test
     void aHugePageNumberIsAnEmptyPageAndUnstorableTextIsRefused() throws Exception {
         String token = controllerToken();

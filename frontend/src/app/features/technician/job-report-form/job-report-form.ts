@@ -1,6 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { TrimOnBlur } from '../../../shared/trim-on-blur';
@@ -26,6 +34,7 @@ const NOT_BLANK = /\S/;
   selector: 'app-job-report-form',
   imports: [DatePipe, ReactiveFormsModule, SignaturePad, TrimOnBlur],
   templateUrl: './job-report-form.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './job-report-form.scss',
 })
 export class JobReportForm {

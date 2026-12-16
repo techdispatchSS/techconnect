@@ -6,6 +6,7 @@ import {
   output,
   signal,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 
 /**
@@ -16,6 +17,7 @@ import {
 @Component({
   selector: 'app-signature-pad',
   templateUrl: './signature-pad.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './signature-pad.scss',
 })
 export class SignaturePad implements AfterViewInit {

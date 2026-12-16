@@ -33,6 +33,9 @@ module.exports = defineConfig([
           style: 'kebab-case',
         },
       ],
+      // New in Angular 22, where OnPush became the default. The upgrade marked our existing
+      // components Eager so they behave as before; moving them over is separate work.
+      '@angular-eslint/prefer-on-push-component-change-detection': 'off',
     },
   },
   {

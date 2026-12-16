@@ -9,6 +9,7 @@ import {
   inject,
   signal,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -46,6 +47,7 @@ const PAGE_SIZE = 20;
   selector: 'app-incident-queue',
   imports: [DatePipe, ReactiveFormsModule, RouterLink, SiteNotes, Skeleton],
   templateUrl: './incident-queue.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './incident-queue.scss',
 })
 export class IncidentQueue implements OnInit {

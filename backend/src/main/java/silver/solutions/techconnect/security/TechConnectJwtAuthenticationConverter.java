@@ -64,7 +64,7 @@ public class TechConnectJwtAuthenticationConverter
     }
 
     /** The {@code tv} claim deserialises as a {@link Number} whose concrete type varies. */
-    private static int tokenVersionOf(Jwt jwt) {
+    static int tokenVersionOf(Jwt jwt) {
         Object claim = jwt.getClaim("tv");
         if (claim instanceof Number number) {
             return number.intValue();

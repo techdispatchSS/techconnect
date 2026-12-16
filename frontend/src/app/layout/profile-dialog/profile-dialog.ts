@@ -7,6 +7,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -67,6 +68,7 @@ function completeOrEmptyAddress(group: AbstractControl): ValidationErrors | null
   // encapsulation, because this dialog's content renders inside a CDK overlay portaled to
   // <body> — a sibling of the component tree, not a descendant — so scoped encapsulation
   // wouldn't reach it and CSS custom properties from an ancestor wouldn't cascade in either.
+  changeDetection: ChangeDetectionStrategy.Eager,
   encapsulation: ViewEncapsulation.None,
 })
 export class ProfileDialog implements OnInit {

@@ -82,6 +82,9 @@ services:
       # X-Forwarded-For with the real client address, which is what the public application form's
       # per-address rate limit keys on — without this it would see nginx's own address for everyone.
       TECHCONNECT_TRUSTED_PROXY_HOPS: 1
+      # Every upload is scanned for viruses before it is stored, and refused while this can't be
+      # reached (it takes about a minute to load after a first start).
+      CLAMAV_HOST: clamav
       # Demo/user-testing stand-ins (simulated Freshdesk, "answer as technician"). On for this
       # local stack; set to false in .env to see the dashboard as it will be with nothing
       # connected. Must stay off anywhere real operations run — it makes up incidents.
@@ -108,6 +111,18 @@ services:
       timeout: 5s
       retries: 20
       start_period: 30s
+
+  # Virus scanner for uploads. Not published on the host: clamd has no sign-in of its own. It needs
+  # about 1.5 GB of memory for its signatures, which it keeps up to date by itself.
+  clamav:
+    image: clamav/clamav:stable
+    container_name: techconnect-clamav
+    restart: unless-stopped
+    environment:
+      # Otherwise it holds two copies of the signatures in memory while it updates them.
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    volumes:
+      - clamav-data:/var/lib/clamav
 
   frontend:
     build:
@@ -156,4 +171,5 @@ services:
 
 volumes:
   postgres-data:
+  clamav-data:
   localstack-data:

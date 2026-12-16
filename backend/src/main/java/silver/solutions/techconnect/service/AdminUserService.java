@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,7 @@ import silver.solutions.techconnect.mapper.UserMapper;
 import silver.solutions.techconnect.repository.TechnicianProfileRepository;
 import silver.solutions.techconnect.repository.UserRepository;
 import silver.solutions.techconnect.repository.UserSpecifications;
+import silver.solutions.techconnect.security.SessionsRevoked;
 import silver.solutions.techconnect.util.ChangeTracker;
 import silver.solutions.techconnect.util.Strings;
 
@@ -53,6 +55,7 @@ public class AdminUserService {
     private final TechConnectProperties properties;
     private final UserMapper userMapper;
     private final AddressMapper addressMapper;
+    private final ApplicationEventPublisher events;
 
     public AdminUserService(
             UserRepository users,
@@ -62,7 +65,8 @@ public class AdminUserService {
             AdminAuditService audit,
             TechConnectProperties properties,
             UserMapper userMapper,
-            AddressMapper addressMapper) {
+            AddressMapper addressMapper,
+            ApplicationEventPublisher events) {
         this.users = users;
         this.technicianProfiles = technicianProfiles;
         this.activationTokens = activationTokens;
@@ -71,6 +75,7 @@ public class AdminUserService {
         this.properties = properties;
         this.userMapper = userMapper;
         this.addressMapper = addressMapper;
+        this.events = events;
     }
 
     /**
@@ -199,6 +204,7 @@ public class AdminUserService {
             // A role change alters what the token's authorities should be, so the old token
             // must not keep working with the old role for the rest of its 8 hours.
             user.setTokenVersion(user.getTokenVersion() + 1);
+            events.publishEvent(new SessionsRevoked(user.getId()));
         }
 
         users.save(user);
@@ -232,6 +238,7 @@ public class AdminUserService {
         // Without this the user's existing token would keep working for up to 8 more hours.
         user.setTokenVersion(user.getTokenVersion() + 1);
         users.save(user);
+        events.publishEvent(new SessionsRevoked(user.getId()));
 
         technicianProfiles.findById(user.getId()).ifPresent(profile -> {
             profile.setStatus(TechnicianStatus.OFFLINE);

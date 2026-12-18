@@ -112,7 +112,7 @@ export class Login {
 function messageFor(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
     const apiMessage = (error.error as { error?: string } | null)?.error;
-    if ((error.status === 401 || error.status === 429) && apiMessage) {
+    if ([401, 429, 503].includes(error.status) && apiMessage) {
       return apiMessage;
     }
   }

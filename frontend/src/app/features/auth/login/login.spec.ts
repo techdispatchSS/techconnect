@@ -93,6 +93,21 @@ describe('Login', () => {
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
+  it('says so when too many people are signing in at once', async () => {
+    await setup(() =>
+      throwError(
+        () =>
+          new HttpErrorResponse({ status: 503, error: { error: 'Many people are signing in' } }),
+      ),
+    );
+
+    type('#li-email', 'manager@tech-connect.app');
+    type('#li-pw', 'a-password');
+    await submit();
+
+    expect(el.querySelector('.login-error-text')?.textContent).toContain('Many people');
+  });
+
   it('falls back to a generic message when the failure is not a 401', async () => {
     await setup(() => throwError(() => new HttpErrorResponse({ status: 500 })));
 

@@ -1,5 +1,6 @@
 package silver.solutions.techconnect.controller;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import silver.solutions.techconnect.dto.response.controller.ReportResponse;
+import silver.solutions.techconnect.security.WorkLimit;
 import silver.solutions.techconnect.service.ReportService;
 
 /**
@@ -24,6 +26,10 @@ import silver.solutions.techconnect.service.ReportService;
 @RequestMapping("/v1/controller/reports")
 public class ReportController {
 
+    /** A year's report reads tens of thousands of rows: two at a time, and the rest take turns. */
+    private final WorkLimit limit = new WorkLimit(2, Duration.ofSeconds(30),
+            "Several reports are being prepared right now. Please try again in a minute.");
+
     private final ReportService reports;
 
     public ReportController(ReportService reports) {
@@ -35,7 +41,8 @@ public class ReportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String zone) {
-        return reports.summary(ReportService.range(from, to, zone));
+        ReportService.Range range = ReportService.range(from, to, zone);
+        return limit.run(() -> reports.summary(range));
     }
 
     @GetMapping("/incidents.csv")
@@ -50,6 +57,6 @@ public class ReportController {
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(filename).build().toString())
                 .header("X-Content-Type-Options", "nosniff")
-                .body(reports.incidentsCsv(range));
+                .body(limit.run(() -> reports.incidentsCsv(range)));
     }
 }

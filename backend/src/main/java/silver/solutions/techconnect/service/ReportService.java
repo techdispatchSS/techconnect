@@ -1,5 +1,7 @@
 package silver.solutions.techconnect.service;
 
+import jakarta.persistence.EntityManager;
+import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
@@ -12,7 +14,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -21,13 +23,13 @@ import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import silver.solutions.techconnect.dto.response.controller.ReportResponse;
-import silver.solutions.techconnect.entity.Dispatch;
-import silver.solutions.techconnect.entity.DispatchResponse;
 import silver.solutions.techconnect.entity.DispatchResponseStatus;
 import silver.solutions.techconnect.entity.DispatchStatus;
 import silver.solutions.techconnect.entity.DistanceSource;
@@ -46,6 +48,9 @@ import silver.solutions.techconnect.repository.DispatchResponseRepository;
 import silver.solutions.techconnect.repository.IncidentRepository;
 import silver.solutions.techconnect.repository.JobRepository;
 import silver.solutions.techconnect.repository.PartUsedRepository;
+import silver.solutions.techconnect.repository.ReportAnswer;
+import silver.solutions.techconnect.repository.ReportIncident;
+import silver.solutions.techconnect.repository.ReportJob;
 import silver.solutions.techconnect.repository.UserRepository;
 
 /**
@@ -54,8 +59,9 @@ import silver.solutions.techconnect.repository.UserRepository;
  *
  * <p>Days are the controller's own calendar days in {@code zone}, so "yesterday" is yesterday for
  * the person reading it. The figures are computed from the rows in the range rather than by
- * database aggregates: the volumes here are a controller's day-to-day work, and the same rows
- * feed the CSV, so the page and the export can never disagree.
+ * database aggregates, but only from the columns they need: a year of whole rows, for a few
+ * people at once, is more than the server's memory holds. Each report reads one snapshot of the
+ * database, so a job closed while it runs can't be open in one figure and closed in another.
  */
 @Service
 public class ReportService {
@@ -63,6 +69,8 @@ public class ReportService {
     /** A year at most; a wider range is a data export, not a report. */
     private static final int MAX_DAYS = 366;
     private static final int DEFAULT_DAYS = 30;
+    /** Incidents read and written at a time in the export. */
+    private static final int CSV_BATCH = 500;
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final IncidentRepository incidents;
@@ -71,6 +79,7 @@ public class ReportService {
     private final JobRepository jobs;
     private final UserRepository users;
     private final PartUsedRepository parts;
+    private final EntityManager entityManager;
 
     public ReportService(
             IncidentRepository incidents,
@@ -78,13 +87,15 @@ public class ReportService {
             DispatchResponseRepository responses,
             JobRepository jobs,
             UserRepository users,
-            PartUsedRepository parts) {
+            PartUsedRepository parts,
+            EntityManager entityManager) {
         this.incidents = incidents;
         this.dispatches = dispatches;
         this.responses = responses;
         this.jobs = jobs;
         this.users = users;
         this.parts = parts;
+        this.entityManager = entityManager;
     }
 
     /** A resolved range: the days asked for, and the instants that bound them. */
@@ -119,20 +130,16 @@ public class ReportService {
         return new Range(start, end, zone);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReportResponse summary(Range range) {
         Instant start = range.start();
         Instant end = range.end();
 
-        List<Incident> created = incidents.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(start, end);
-        List<Incident> closed = incidents.findByClosedAtGreaterThanEqualAndClosedAtLessThan(start, end);
-        List<Dispatch> sent = dispatches.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(start, end);
-        List<Job> opened = jobs.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(start, end);
-
-        Map<UUID, List<DispatchResponse>> responsesByDispatch = sent.isEmpty()
-                ? Map.of()
-                : responses.findByDispatchIdIn(sent.stream().map(Dispatch::getId).toList()).stream()
-                        .collect(Collectors.groupingBy(DispatchResponse::getDispatchId));
+        List<ReportIncident> created = incidents.reportCreated(start, end);
+        List<ReportIncident> closed = incidents.reportClosed(start, end);
+        List<DispatchStatus> sent = dispatches.reportStatuses(start, end);
+        List<ReportAnswer> answers = responses.reportAnswers(start, end);
+        List<ReportJob> opened = jobs.reportJobs(start, end);
 
         long open = incidents.countByStatusNot(IncidentStatus.CLOSED);
         long overdueNow = incidents.countOverdue(IncidentStatus.CLOSED, IncidentStatus.OVERDUE, Instant.now());
@@ -143,11 +150,11 @@ public class ReportService {
                 range.zone().getId(),
                 new ReportResponse.Incidents(created.size(), closed.size(), open, overdueNow),
                 sla(closed),
-                dispatching(sent, responsesByDispatch),
+                dispatching(sent, answers),
                 jobsSection(opened),
                 travel(opened),
                 byPriority(created, closed),
-                byTechnician(sent, responsesByDispatch, opened),
+                byTechnician(answers, opened),
                 daily(range, created, closed));
     }
 
@@ -155,20 +162,13 @@ public class ReportService {
      * One technician's row of the report for a range (#91), worked out exactly as the controller's
      * report does, so the two always agree. A technician with nothing in the range gets zeros.
      */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReportResponse.TechnicianRow technicianRow(UUID technicianId, Range range) {
         Instant start = range.start();
         Instant end = range.end();
-        List<Dispatch> sent = dispatches.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(start, end);
-        Map<UUID, List<DispatchResponse>> theirs = sent.isEmpty()
-                ? Map.of()
-                : responses.findByDispatchIdIn(sent.stream().map(Dispatch::getId).toList()).stream()
-                        .filter(r -> technicianId.equals(r.getTechnicianId()))
-                        .collect(Collectors.groupingBy(DispatchResponse::getDispatchId));
-        List<Job> opened = jobs.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(start, end).stream()
-                .filter(j -> technicianId.equals(j.getTechnicianId()))
-                .toList();
-        return byTechnician(sent, theirs, opened).stream()
+        return byTechnician(
+                        responses.reportAnswersOf(technicianId, start, end),
+                        jobs.reportJobsOf(technicianId, start, end)).stream()
                 .findFirst()
                 .orElseGet(() -> new ReportResponse.TechnicianRow(technicianId,
                         users.findById(technicianId).map(User::getName).orElse("Unknown"),
@@ -177,37 +177,38 @@ public class ReportService {
 
     // --- sections -----------------------------------------------------------------------------
 
-    private static ReportResponse.Sla sla(List<Incident> closed) {
+    private static ReportResponse.Sla sla(List<ReportIncident> closed) {
         long within = closed.stream().filter(i -> metSla(i) == Boolean.TRUE).count();
         long late = closed.stream().filter(i -> metSla(i) == Boolean.FALSE).count();
         return new ReportResponse.Sla(within, late, percent(within, within + late));
     }
 
     /** True or false once closed with an SLA; null when there was no SLA to meet. */
-    private static Boolean metSla(Incident incident) {
-        if (incident.getSlaDueAt() == null || incident.getClosedAt() == null) {
+    private static Boolean metSla(ReportIncident incident) {
+        if (incident.slaDueAt() == null || incident.closedAt() == null) {
             return null;
         }
-        return !incident.getClosedAt().isAfter(incident.getSlaDueAt());
+        return metSla(incident.closedAt(), incident.slaDueAt());
+    }
+
+    private static boolean metSla(Instant closedAt, Instant slaDueAt) {
+        return !closedAt.isAfter(slaDueAt);
     }
 
     private static ReportResponse.Dispatching dispatching(
-            List<Dispatch> sent, Map<UUID, List<DispatchResponse>> byDispatch) {
+            List<DispatchStatus> sent, List<ReportAnswer> all) {
         // A withdrawn dispatch (#93) was taken before the controller took it back: still accepted.
-        long accepted = sent.stream().filter(d -> d.getStatus() == DispatchStatus.ACCEPTED
-                || d.getStatus() == DispatchStatus.WITHDRAWN).count();
-        long expired = sent.stream().filter(d -> d.getStatus() == DispatchStatus.EXPIRED).count();
+        long accepted = sent.stream().filter(d -> d == DispatchStatus.ACCEPTED
+                || d == DispatchStatus.WITHDRAWN).count();
+        long expired = sent.stream().filter(d -> d == DispatchStatus.EXPIRED).count();
 
-        List<DispatchResponse> all = byDispatch.values().stream().flatMap(List::stream).toList();
         long accepts = count(all, DispatchResponseStatus.ACCEPTED);
         long declines = count(all, DispatchResponseStatus.DECLINED);
         long none = count(all, DispatchResponseStatus.NO_RESPONSE);
 
-        Map<UUID, Dispatch> dispatchById = sent.stream().collect(Collectors.toMap(Dispatch::getId, d -> d));
         OptionalDouble minutes = all.stream()
-                .filter(r -> r.getResponse() == DispatchResponseStatus.ACCEPTED && r.getRespondedAt() != null)
-                .mapToDouble(r -> Duration.between(
-                        dispatchById.get(r.getDispatchId()).getCreatedAt(), r.getRespondedAt()).toSeconds() / 60.0)
+                .filter(r -> r.response() == DispatchResponseStatus.ACCEPTED && r.respondedAt() != null)
+                .mapToDouble(r -> Duration.between(r.sentAt(), r.respondedAt()).toSeconds() / 60.0)
                 .average();
 
         return new ReportResponse.Dispatching(
@@ -217,21 +218,21 @@ public class ReportService {
                 percent(accepted, accepted + expired));
     }
 
-    private static ReportResponse.Jobs jobsSection(List<Job> opened) {
-        long submitted = opened.stream().filter(j -> j.getSubmittedAt() != null).count();
-        long closed = opened.stream().filter(j -> j.getStatus() == JobStatus.CLOSED).count();
+    private static ReportResponse.Jobs jobsSection(List<ReportJob> opened) {
+        long submitted = opened.stream().filter(j -> j.submittedAt() != null).count();
+        long closed = opened.stream().filter(j -> j.status() == JobStatus.CLOSED).count();
 
         OptionalDouble onSite = opened.stream()
-                .filter(j -> j.getArrivedAt() != null && j.getCompletedAt() != null)
-                .mapToDouble(j -> Duration.between(j.getArrivedAt(), j.getCompletedAt()).toMinutes() / 60.0)
+                .filter(j -> j.arrivedAt() != null && j.completedAt() != null)
+                .mapToDouble(j -> Duration.between(j.arrivedAt(), j.completedAt()).toMinutes() / 60.0)
                 .average();
         OptionalDouble labour = opened.stream()
-                .filter(j -> j.getLabourHours() != null)
-                .mapToDouble(j -> j.getLabourHours().doubleValue())
+                .filter(j -> j.labourHours() != null)
+                .mapToDouble(j -> j.labourHours().doubleValue())
                 .average();
         OptionalDouble toClose = opened.stream()
-                .filter(j -> j.getClosedAt() != null)
-                .mapToDouble(j -> Duration.between(j.getCreatedAt(), j.getClosedAt()).toMinutes() / 60.0)
+                .filter(j -> j.closedAt() != null)
+                .mapToDouble(j -> Duration.between(j.createdAt(), j.closedAt()).toMinutes() / 60.0)
                 .average();
 
         return new ReportResponse.Jobs(
@@ -241,47 +242,47 @@ public class ReportService {
                 toClose.isPresent() ? round(toClose.getAsDouble()) : null);
     }
 
-    private static ReportResponse.Travel travel(List<Job> opened) {
+    private static ReportResponse.Travel travel(List<ReportJob> opened) {
         OptionalDouble travel = opened.stream()
-                .filter(j -> j.getTravelMinutes() != null)
-                .mapToDouble(Job::getTravelMinutes)
+                .filter(j -> j.travelMinutes() != null)
+                .mapToDouble(ReportJob::travelMinutes)
                 .average();
         OptionalDouble onSite = opened.stream()
-                .filter(j -> j.getOnSiteMinutes() != null)
-                .mapToDouble(Job::getOnSiteMinutes)
+                .filter(j -> j.onSiteMinutes() != null)
+                .mapToDouble(ReportJob::onSiteMinutes)
                 .average();
-        List<Job> measured = opened.stream().filter(j -> j.getTravelDistanceKm() != null).toList();
-        double total = measured.stream().mapToDouble(j -> j.getTravelDistanceKm().doubleValue()).sum();
+        List<ReportJob> measured = opened.stream().filter(j -> j.travelDistanceKm() != null).toList();
+        double total = measured.stream().mapToDouble(j -> j.travelDistanceKm().doubleValue()).sum();
         return new ReportResponse.Travel(
                 travel.isPresent() ? round(travel.getAsDouble()) : null,
                 onSite.isPresent() ? round(onSite.getAsDouble()) : null,
                 measured.isEmpty() ? null : round(total / measured.size()),
                 measured.isEmpty() ? null : round(total),
-                measured.stream().filter(j -> j.getTravelDistanceSource() == DistanceSource.ROAD).count(),
-                measured.stream().filter(j -> j.getTravelDistanceSource() == DistanceSource.STRAIGHT_LINE).count());
+                measured.stream().filter(j -> j.travelDistanceSource() == DistanceSource.ROAD).count(),
+                measured.stream().filter(j -> j.travelDistanceSource() == DistanceSource.STRAIGHT_LINE).count());
     }
 
     /** Sum of a per-job figure, or null when no job has it. */
-    private static Double total(List<Job> jobs, Function<Job, Number> figure, double divisor) {
+    private static Double total(List<ReportJob> jobs, Function<ReportJob, Number> figure, double divisor) {
         List<Number> values = jobs.stream().map(figure).filter(Objects::nonNull).toList();
         return values.isEmpty() ? null : round(values.stream().mapToDouble(Number::doubleValue).sum() / divisor);
     }
 
-    private static List<ReportResponse.PriorityRow> byPriority(List<Incident> created, List<Incident> closed) {
+    private static List<ReportResponse.PriorityRow> byPriority(List<ReportIncident> created, List<ReportIncident> closed) {
         Map<IncidentPriority, long[]> rows = new EnumMap<>(IncidentPriority.class);
         for (IncidentPriority p : IncidentPriority.values()) {
             rows.put(p, new long[4]);
         }
-        for (Incident i : created) {
-            if (i.getPriority() != null) {
-                rows.get(i.getPriority())[0]++;
+        for (ReportIncident i : created) {
+            if (i.priority() != null) {
+                rows.get(i.priority())[0]++;
             }
         }
-        for (Incident i : closed) {
-            if (i.getPriority() == null) {
+        for (ReportIncident i : closed) {
+            if (i.priority() == null) {
                 continue;
             }
-            long[] row = rows.get(i.getPriority());
+            long[] row = rows.get(i.priority());
             row[1]++;
             Boolean met = metSla(i);
             if (met == Boolean.TRUE) {
@@ -300,12 +301,11 @@ public class ReportService {
     }
 
     private List<ReportResponse.TechnicianRow> byTechnician(
-            List<Dispatch> sent, Map<UUID, List<DispatchResponse>> byDispatch, List<Job> opened) {
+            List<ReportAnswer> all, List<ReportJob> opened) {
 
-        Map<UUID, List<DispatchResponse>> answers = byDispatch.values().stream()
-                .flatMap(List::stream)
-                .collect(Collectors.groupingBy(DispatchResponse::getTechnicianId));
-        Map<UUID, List<Job>> jobsBy = opened.stream().collect(Collectors.groupingBy(Job::getTechnicianId));
+        Map<UUID, List<ReportAnswer>> answers = all.stream()
+                .collect(Collectors.groupingBy(ReportAnswer::technicianId));
+        Map<UUID, List<ReportJob>> jobsBy = opened.stream().collect(Collectors.groupingBy(ReportJob::technicianId));
 
         Set<UUID> ids = new HashSet<>(answers.keySet());
         ids.addAll(jobsBy.keySet());
@@ -315,11 +315,11 @@ public class ReportService {
 
         return ids.stream()
                 .map(id -> {
-                    List<DispatchResponse> mine = answers.getOrDefault(id, List.of());
-                    List<Job> myJobs = jobsBy.getOrDefault(id, List.of());
+                    List<ReportAnswer> mine = answers.getOrDefault(id, List.of());
+                    List<ReportJob> myJobs = jobsBy.getOrDefault(id, List.of());
                     OptionalDouble labour = myJobs.stream()
-                            .filter(j -> j.getLabourHours() != null)
-                            .mapToDouble(j -> j.getLabourHours().doubleValue())
+                            .filter(j -> j.labourHours() != null)
+                            .mapToDouble(j -> j.labourHours().doubleValue())
                             .average();
                     return new ReportResponse.TechnicianRow(
                             id,
@@ -329,30 +329,30 @@ public class ReportService {
                             count(mine, DispatchResponseStatus.DECLINED),
                             count(mine, DispatchResponseStatus.NO_RESPONSE),
                             myJobs.size(),
-                            myJobs.stream().filter(j -> j.getStatus() == JobStatus.CLOSED).count(),
+                            myJobs.stream().filter(j -> j.status() == JobStatus.CLOSED).count(),
                             labour.isPresent() ? round(labour.getAsDouble()) : null,
-                            total(myJobs, Job::getTravelMinutes, 60.0),
-                            total(myJobs, Job::getOnSiteMinutes, 60.0),
-                            total(myJobs, Job::getTravelDistanceKm, 1.0));
+                            total(myJobs, ReportJob::travelMinutes, 60.0),
+                            total(myJobs, ReportJob::onSiteMinutes, 60.0),
+                            total(myJobs, ReportJob::travelDistanceKm, 1.0));
                 })
                 .sorted(Comparator.comparingLong(ReportResponse.TechnicianRow::jobs).reversed()
                         .thenComparing(ReportResponse.TechnicianRow::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
 
-    private static List<ReportResponse.DayRow> daily(Range range, List<Incident> created, List<Incident> closed) {
+    private static List<ReportResponse.DayRow> daily(Range range, List<ReportIncident> created, List<ReportIncident> closed) {
         Map<LocalDate, long[]> days = new TreeMap<>();
         for (LocalDate d = range.from(); !d.isAfter(range.to()); d = d.plusDays(1)) {
             days.put(d, new long[2]);
         }
-        for (Incident i : created) {
-            long[] day = days.get(i.getCreatedAt().atZone(range.zone()).toLocalDate());
+        for (ReportIncident i : created) {
+            long[] day = days.get(i.createdAt().atZone(range.zone()).toLocalDate());
             if (day != null) {
                 day[0]++;
             }
         }
-        for (Incident i : closed) {
-            long[] day = days.get(i.getClosedAt().atZone(range.zone()).toLocalDate());
+        for (ReportIncident i : closed) {
+            long[] day = days.get(i.closedAt().atZone(range.zone()).toLocalDate());
             if (day != null) {
                 day[1]++;
             }
@@ -369,72 +369,76 @@ public class ReportService {
      * would run as a formula is neutralised: a client name is typed by outsiders, and "=HYPERLINK(...)"
      * must open as text.
      */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public byte[] incidentsCsv(Range range) {
         Instant start = range.start();
         Instant end = range.end();
 
-        Map<UUID, Incident> rows = new LinkedHashMap<>();
-        incidents.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(start, end)
-                .forEach(i -> rows.put(i.getId(), i));
-        incidents.findByClosedAtGreaterThanEqualAndClosedAtLessThan(start, end)
-                .forEach(i -> rows.putIfAbsent(i.getId(), i));
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        // A byte-order mark so Excel reads the UTF-8 (names with accents) correctly.
+        write(out, "\uFEFF" + row("Ticket", "Client", "Site", "Priority", "Status", "Logged", "SLA due", "Closed",
+                "Met SLA", "Technician", "Job status", "Labour hours", "Travel minutes",
+                "On-site minutes", "Distance km", "Distance type", "Signed off by", "Parts used",
+                "Return visit"));
 
-        Map<UUID, List<Job>> jobsByIncident = rows.isEmpty()
-                ? Map.of()
-                : jobs.findByIncidentIdIn(rows.keySet()).stream()
-                        .collect(Collectors.groupingBy(Job::getIncidentId));
-        Map<UUID, String> names = users
-                .findAllById(jobsByIncident.values().stream().flatMap(List::stream)
-                        .map(Job::getTechnicianId).collect(Collectors.toSet()))
-                .stream().collect(Collectors.toMap(User::getId, User::getName));
-        List<UUID> jobIds = jobsByIncident.values().stream().flatMap(List::stream).map(Job::getId).toList();
+        Map<UUID, String> names = new HashMap<>();
+        List<UUID> ids = incidents.findIdsLoggedOrClosed(start, end);
+        for (int at = 0; at < ids.size(); at += CSV_BATCH) {
+            writeRows(out, ids.subList(at, Math.min(at + CSV_BATCH, ids.size())), names, range.zone());
+            // Written out, so let go of them: otherwise every row read stays in memory to the end.
+            entityManager.clear();
+        }
+        return out.toByteArray();
+    }
+
+    private void writeRows(ByteArrayOutputStream out, List<UUID> ids, Map<UUID, String> names, ZoneId zone) {
+        Map<UUID, Incident> byId = incidents.findAllById(ids).stream()
+                .collect(Collectors.toMap(Incident::getId, i -> i));
+        Map<UUID, Job> latestJob = jobs.findByIncidentIdIn(ids).stream()
+                .collect(Collectors.toMap(Job::getIncidentId, j -> j,
+                        BinaryOperator.maxBy(Comparator.comparing(Job::getCreatedAt))));
+        Set<UUID> unnamed = latestJob.values().stream().map(Job::getTechnicianId)
+                .filter(id -> !names.containsKey(id)).collect(Collectors.toSet());
+        users.findAllById(unnamed).forEach(u -> names.put(u.getId(), u.getName()));
+        List<UUID> jobIds = latestJob.values().stream().map(Job::getId).toList();
         Map<UUID, List<PartUsed>> partsByJob = jobIds.isEmpty()
                 ? Map.of()
                 : parts.findByJobIdIn(jobIds).stream()
                         .sorted(Comparator.comparing(PartUsed::getCreatedAt))
                         .collect(Collectors.groupingBy(PartUsed::getJobId));
 
-        StringBuilder csv = new StringBuilder();
-        csv.append(row("Ticket", "Client", "Site", "Priority", "Status", "Logged", "SLA due", "Closed",
-                "Met SLA", "Technician", "Job status", "Labour hours", "Travel minutes",
-                "On-site minutes", "Distance km", "Distance type", "Signed off by", "Parts used",
-                "Return visit"));
+        for (UUID id : ids) {
+            Incident i = byId.get(id);
+            Job job = latestJob.get(id);
+            Boolean met = i.getSlaDueAt() == null || i.getClosedAt() == null
+                    ? null : metSla(i.getClosedAt(), i.getSlaDueAt());
+            write(out, row(
+                    IncidentMapper.ticketRef(i),
+                    i.getClientName(),
+                    i.getSiteAddress(),
+                    i.getPriority() == null ? "" : i.getPriority().name(),
+                    i.getStatus().name(),
+                    stamp(i.getCreatedAt(), zone),
+                    stamp(i.getSlaDueAt(), zone),
+                    stamp(i.getClosedAt(), zone),
+                    met == null ? "" : met ? "Yes" : "No",
+                    job == null ? "" : names.getOrDefault(job.getTechnicianId(), ""),
+                    job == null ? "" : job.getStatus().name(),
+                    job == null || job.getLabourHours() == null ? "" : job.getLabourHours().toPlainString(),
+                    job == null || job.getTravelMinutes() == null ? "" : job.getTravelMinutes().toString(),
+                    job == null || job.getOnSiteMinutes() == null ? "" : job.getOnSiteMinutes().toString(),
+                    job == null || job.getTravelDistanceKm() == null
+                            ? "" : job.getTravelDistanceKm().toPlainString(),
+                    job == null || job.getTravelDistanceSource() == null
+                            ? "" : job.getTravelDistanceSource() == DistanceSource.ROAD ? "Road" : "Straight line",
+                    job == null ? "" : signedOffBy(job),
+                    job == null ? "" : partsUsed(partsByJob.getOrDefault(job.getId(), List.of())),
+                    job == null || job.getReturnVisitReason() == null ? "" : job.getReturnVisitReason().label()));
+        }
+    }
 
-        rows.values().stream()
-                .sorted(Comparator.comparing(Incident::getCreatedAt))
-                .forEach(i -> {
-                    Job job = jobsByIncident.getOrDefault(i.getId(), List.of()).stream()
-                            .max(Comparator.comparing(Job::getCreatedAt)).orElse(null);
-                    Boolean met = metSla(i);
-                    csv.append(row(
-                            IncidentMapper.ticketRef(i),
-                            i.getClientName(),
-                            i.getSiteAddress(),
-                            i.getPriority() == null ? "" : i.getPriority().name(),
-                            i.getStatus().name(),
-                            stamp(i.getCreatedAt(), range.zone()),
-                            stamp(i.getSlaDueAt(), range.zone()),
-                            stamp(i.getClosedAt(), range.zone()),
-                            met == null ? "" : met ? "Yes" : "No",
-                            job == null ? "" : names.getOrDefault(job.getTechnicianId(), ""),
-                            job == null ? "" : job.getStatus().name(),
-                            job == null || job.getLabourHours() == null
-                                    ? "" : job.getLabourHours().toPlainString(),
-                            job == null || job.getTravelMinutes() == null ? "" : job.getTravelMinutes().toString(),
-                            job == null || job.getOnSiteMinutes() == null ? "" : job.getOnSiteMinutes().toString(),
-                            job == null || job.getTravelDistanceKm() == null
-                                    ? "" : job.getTravelDistanceKm().toPlainString(),
-                            job == null || job.getTravelDistanceSource() == null
-                                    ? "" : job.getTravelDistanceSource() == DistanceSource.ROAD ? "Road" : "Straight line",
-                            job == null ? "" : signedOffBy(job),
-                            job == null ? "" : partsUsed(partsByJob.getOrDefault(job.getId(), List.of())),
-                            job == null || job.getReturnVisitReason() == null
-                                    ? "" : job.getReturnVisitReason().label()));
-                });
-
-        // A byte-order mark so Excel reads the UTF-8 (names with accents) correctly.
-        return ("﻿" + csv).getBytes(StandardCharsets.UTF_8);
+    private static void write(ByteArrayOutputStream out, String text) {
+        out.writeBytes(text.getBytes(StandardCharsets.UTF_8));
     }
 
     /** "2 x PoE switch (part no. X, serial Y); 1 x Cable" for the job's report (#89). */
@@ -482,8 +486,8 @@ public class ReportService {
 
     // --- small helpers ------------------------------------------------------------------------
 
-    private static long count(Collection<DispatchResponse> all, DispatchResponseStatus status) {
-        return all.stream().filter(r -> r.getResponse() == status).count();
+    private static long count(Collection<ReportAnswer> all, DispatchResponseStatus status) {
+        return all.stream().filter(r -> r.response() == status).count();
     }
 
     private static Double percent(long part, long whole) {

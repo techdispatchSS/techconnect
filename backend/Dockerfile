@@ -17,4 +17,6 @@ RUN addgroup -S techconnect && adduser -S techconnect -G techconnect
 COPY --from=build /app/target/*.jar app.jar
 USER techconnect
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Java takes only a quarter of the container's memory unless told otherwise. And if it does run out,
+# stop, so the container is replaced: a server left running after that answers nothing.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]

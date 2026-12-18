@@ -29,4 +29,22 @@ public interface DispatchResponseRepository extends JpaRepository<DispatchRespon
             @Param("technicianIds") Collection<UUID> technicianIds,
             @Param("since") Instant since,
             @Param("pending") DispatchResponseStatus pending);
+
+    /** For reports: every answer to the dispatches sent in a window. */
+    @Query("""
+            select new silver.solutions.techconnect.repository.ReportAnswer(r.technicianId, r.response, r.respondedAt, d.createdAt)
+            from DispatchResponse r, Dispatch d
+            where d.id = r.dispatchId and d.createdAt >= :from and d.createdAt < :to
+            """)
+    List<ReportAnswer> reportAnswers(@Param("from") Instant from, @Param("to") Instant to);
+
+    /** The same, for one technician. */
+    @Query("""
+            select new silver.solutions.techconnect.repository.ReportAnswer(r.technicianId, r.response, r.respondedAt, d.createdAt)
+            from DispatchResponse r, Dispatch d
+            where d.id = r.dispatchId and d.createdAt >= :from and d.createdAt < :to
+              and r.technicianId = :technicianId
+            """)
+    List<ReportAnswer> reportAnswersOf(
+            @Param("technicianId") UUID technicianId, @Param("from") Instant from, @Param("to") Instant to);
 }

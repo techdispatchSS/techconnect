@@ -36,7 +36,24 @@ public interface JobRepository extends JpaRepository<Job, UUID> {
 
     List<Job> findByTechnicianIdInAndStatusIn(Collection<UUID> technicianIds, Collection<JobStatus> statuses);
 
-    List<Job> findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(Instant from, Instant to);
+    /** For reports: the jobs taken on in a window. */
+    @Query("""
+            select new silver.solutions.techconnect.repository.ReportJob(
+                j.technicianId, j.status, j.createdAt, j.arrivedAt, j.completedAt, j.submittedAt, j.closedAt,
+                j.labourHours, j.travelMinutes, j.onSiteMinutes, j.travelDistanceKm, j.travelDistanceSource)
+            from Job j where j.createdAt >= :from and j.createdAt < :to
+            """)
+    List<ReportJob> reportJobs(@Param("from") Instant from, @Param("to") Instant to);
+
+    /** The same, for one technician. */
+    @Query("""
+            select new silver.solutions.techconnect.repository.ReportJob(
+                j.technicianId, j.status, j.createdAt, j.arrivedAt, j.completedAt, j.submittedAt, j.closedAt,
+                j.labourHours, j.travelMinutes, j.onSiteMinutes, j.travelDistanceKm, j.travelDistanceSource)
+            from Job j where j.createdAt >= :from and j.createdAt < :to and j.technicianId = :technicianId
+            """)
+    List<ReportJob> reportJobsOf(
+            @Param("technicianId") UUID technicianId, @Param("from") Instant from, @Param("to") Instant to);
 
     long countByStatusIn(Collection<JobStatus> statuses);
 

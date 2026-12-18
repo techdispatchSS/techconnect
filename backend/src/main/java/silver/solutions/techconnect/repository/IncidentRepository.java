@@ -20,10 +20,27 @@ public interface IncidentRepository
 
     long countByStatusNot(IncidentStatus status);
 
-    /** For reports: what was logged, and what was closed, in a window. */
-    java.util.List<Incident> findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(Instant from, Instant to);
+    /** For reports: what was logged in a window. */
+    @Query("""
+            select new silver.solutions.techconnect.repository.ReportIncident(i.createdAt, i.closedAt, i.slaDueAt, i.priority)
+            from Incident i where i.createdAt >= :from and i.createdAt < :to
+            """)
+    java.util.List<ReportIncident> reportCreated(@Param("from") Instant from, @Param("to") Instant to);
 
-    java.util.List<Incident> findByClosedAtGreaterThanEqualAndClosedAtLessThan(Instant from, Instant to);
+    /** For reports: what was closed in a window. */
+    @Query("""
+            select new silver.solutions.techconnect.repository.ReportIncident(i.createdAt, i.closedAt, i.slaDueAt, i.priority)
+            from Incident i where i.closedAt >= :from and i.closedAt < :to
+            """)
+    java.util.List<ReportIncident> reportClosed(@Param("from") Instant from, @Param("to") Instant to);
+
+    /** For the export: everything logged or closed in a window, oldest first. */
+    @Query("""
+            select i.id from Incident i
+            where (i.createdAt >= :from and i.createdAt < :to) or (i.closedAt >= :from and i.closedAt < :to)
+            order by i.createdAt, i.id
+            """)
+    java.util.List<UUID> findIdsLoggedOrClosed(@Param("from") Instant from, @Param("to") Instant to);
 
     Optional<Incident> findByFreshdeskTicketId(String freshdeskTicketId);
 

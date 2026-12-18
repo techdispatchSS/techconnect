@@ -20,7 +20,9 @@ public interface DispatchRepository extends JpaRepository<Dispatch, UUID> {
 
     List<Dispatch> findByIncidentIdIn(Collection<UUID> incidentIds);
 
-    List<Dispatch> findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(Instant from, Instant to);
+    /** For reports: where each dispatch sent in a window has got to. */
+    @Query("select d.status from Dispatch d where d.createdAt >= :from and d.createdAt < :to")
+    List<DispatchStatus> reportStatuses(@Param("from") Instant from, @Param("to") Instant to);
 
     /**
      * True while the incident has a dispatch that has been taken, or one still inside its

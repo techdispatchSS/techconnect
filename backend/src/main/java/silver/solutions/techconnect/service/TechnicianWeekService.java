@@ -10,6 +10,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import silver.solutions.techconnect.dto.response.controller.ReportResponse;
 import silver.solutions.techconnect.dto.response.technician.MyWeekResponse;
@@ -40,7 +41,8 @@ public class TechnicianWeekService {
         this.jobs = jobs;
     }
 
-    @Transactional(readOnly = true)
+    /** One snapshot for every period, as in the report itself. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public MyWeekResponse forTechnician(UUID technicianId, String zoneId) {
         ReportService.Range today = ReportService.range(null, null, zoneId);
         LocalDate now = today.to();

@@ -1,5 +1,6 @@
 package silver.solutions.techconnect.service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,6 +28,7 @@ import silver.solutions.techconnect.repository.UserRepository;
 import silver.solutions.techconnect.security.AuthThrottle;
 import silver.solutions.techconnect.security.PasswordStrength;
 import silver.solutions.techconnect.security.SessionsRevoked;
+import silver.solutions.techconnect.security.WorkLimit;
 import silver.solutions.techconnect.util.ChangeTracker;
 import silver.solutions.techconnect.util.Strings;
 
@@ -48,6 +50,9 @@ public class AuthService {
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final WorkLimit signInLimit = new WorkLimit(
+            Math.max(1, Runtime.getRuntime().availableProcessors() / 2), Duration.ofSeconds(45),
+            "Many people are signing in right now. Please try again in a minute.");
     private final JwtService jwtService;
     private final ActivationTokenService activationTokens;
     private final NotificationService notifications;
@@ -109,7 +114,7 @@ public class AuthService {
         Optional<User> found = users.findByEmailIgnoreCase(email);
 
         if (found.isEmpty()) {
-            passwordEncoder.matches(rawPassword, decoyHash);
+            passwordMatches(rawPassword, decoyHash);
             log.warn("Failed login for unknown email {} from {}", email, sourceIp);
             throw unauthorized(INVALID_CREDENTIALS);
         }
@@ -119,12 +124,12 @@ public class AuthService {
         // PENDING_ACTIVATION has no hash, so there is no password to prove ownership with.
         // Staying generic here keeps invited-but-inactive accounts undiscoverable.
         if (known.getPasswordHash() == null) {
-            passwordEncoder.matches(rawPassword, decoyHash);
+            passwordMatches(rawPassword, decoyHash);
             log.warn("Login attempt on {} account {} from {}", known.getStatus(), email, sourceIp);
             throw unauthorized(INVALID_CREDENTIALS);
         }
 
-        if (!passwordEncoder.matches(rawPassword, known.getPasswordHash())) {
+        if (!passwordMatches(rawPassword, known.getPasswordHash())) {
             loginAttempts.recordFailure(known.getId(), email, sourceIp);
             throw unauthorized(INVALID_CREDENTIALS);
         }
@@ -158,6 +163,14 @@ public class AuthService {
                 user.getRole().name(),
                 user.getId().toString(),
                 user.getName());
+    }
+
+    /**
+     * Checking a password is slow on purpose, and takes a processor to itself. A rush of sign-ins
+     * takes turns on half of them, leaving the rest for the people already working.
+     */
+    private boolean passwordMatches(String rawPassword, String hash) {
+        return signInLimit.run(() -> passwordEncoder.matches(rawPassword, hash));
     }
 
     @Transactional(readOnly = true)

@@ -100,7 +100,8 @@ export class Reports implements OnInit {
       },
       error: (error: { status?: number; error?: { error?: string } }) => {
         this.loading.set(false);
-        if (error.status === 400) {
+        // 503: other reports are running and this one's turn didn't come.
+        if (error.status === 400 || (error.status === 503 && error.error?.error)) {
           this.errorMessage.set(error.error?.error ?? 'That range is not valid.');
         } else {
           this.loadFailed.set(true);
@@ -125,9 +126,14 @@ export class Reports implements OnInit {
         // After the click has been handled; revoking at once can cancel the download.
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
-      error: () => {
+      error: (error: { status?: number }) => {
         this.exporting.set(false);
-        this.errorMessage.set("Couldn't export the report. Try again.");
+        // The server's own message arrives as a file here, so it is worded again.
+        this.errorMessage.set(
+          error.status === 503
+            ? 'Several reports are being prepared right now. Please try again in a minute.'
+            : "Couldn't export the report. Try again.",
+        );
       },
     });
   }

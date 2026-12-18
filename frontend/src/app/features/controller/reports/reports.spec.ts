@@ -206,6 +206,13 @@ describe('Reports', () => {
     expect(el.textContent).toContain('Pick a range of a year or less.');
   });
 
+  it('says so when other reports are running', async () => {
+    await setup(() =>
+      throwError(() => ({ status: 503, error: { error: 'Several reports are being prepared' } })),
+    );
+    expect(el.textContent).toContain('Several reports are being prepared');
+  });
+
   it('says it could not load when the server is down', async () => {
     await setup(() => throwError(() => ({ status: 503 })));
     expect(el.textContent).toContain("Couldn't load the report");
